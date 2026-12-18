@@ -202,7 +202,8 @@ svg .y-yol { fill: #3f4844; stroke: var(--yol); letter-spacing: .04em; }
 .c-kuzey path { fill: var(--murekkep); }
 .c-olcek path { fill: none; stroke: var(--murekkep); stroke-width: 1.4; }
 /* çizimin bilgi panelinde açık konuya göre eklenen kısmı */
-body.sunucusuz.birak::after { content: 'Çizimi bırak: DXF'; }
+body.sunucusuz.birak::after { content: 'Çizimi bırak: DXF ya da PDF'; }
+body.sunucusuz.dosyadan.birak::after { content: 'Çizimi bırak: DXF'; }
 body.birak::after { content: 'Çizimi bırak: DWG, DXF ya da PDF'; position: fixed; inset: 8px; display: grid; place-items: center; border: 2px dashed var(--ozalit); background: rgba(227, 234, 246, .92); color: var(--ozalit); font: 600 20px var(--baslik); }
 .c-bina { fill: #dde2de; stroke: #9aa49f; stroke-width: .8; }
 .c-ada { fill: none; stroke: var(--plan); stroke-width: 1.4; }
@@ -2720,6 +2721,333 @@ const Dxf = (() => {
 
   return { oku };
 })();
+/* PdfOku: PDF çizimini tarayıcıda okur (Mozilla pdf.js ile, sayfanın yanındaki pdfjs/ klasöründen), yerel sunucudaki cizim.py'nin pdf_oku'suyla
+   aynı biçimde (karşılaştırması pdf_esle.mjs'te; o PyMuPDF ile okur). Yalnız çizilen yollar alınır; aynı katman, renk ve kalınlıktaki parçalar çizildikleri
+   sırayla uç uca eklenir, kesik çizgi (tire, nokta) tek çizgi olur. Ölçü kâğıt üstünde milimetre, y yukarı.
+   Sonuç bire bir aynı olsun diye PyMuPDF'in altındaki MuPDF'in hesabı taklit edilir: sayılar ve dönüşümler float32, yol kurma kuralları (sıfır boylu
+   çizgi atlanır, düz eğri çizgi olur) ve PyMuPDF'in öğeleri (kapanan dört çizgi 'qu', kapatılan dikdörtgen 're').
+   Bilinen tek ayrılık: pdf.js eni ya da boyu sıfır dikdörtgeni (x y 0 h re) tek çizgi ve kapatma olarak verir, "m l h" ile ayırt edilemez; çizgi aynı
+   çıkar, yalnız uçlarının sırası PyMuPDF'inkinden ters olabilir.
+   Sonuç: {durum: 'tamam', tur: 'pdf', birim: null, sayfa: [...]} ya da {durum: 'pdf-bozuk' | 'pdf-şifreli' | 'pdf-taranmış' | 'pdf-boş' | 'çok-büyük' | 'pdf-kitaplik'} */
+const PdfOku = (() => {
+  'use strict';
+  const MM = 25.4 / 72, DEGDI = 0.05, BOSLUK = 3.2, PAY = 0.13, EN_COK_SAYFA = 30, EN_COK_NOKTA = 600000;
+  const COK = new Error('çok-büyük');
+  let kitaplik = null;
+  async function yukle() {
+    if (!kitaplik) {
+      const L = await import(new URL('pdfjs/pdf.min.mjs', location.href).href);
+      L.GlobalWorkerOptions.workerSrc = new URL('pdfjs/pdf.worker.min.mjs', location.href).href;
+      kitaplik = L;
+    }
+    return kitaplik;
+  }
+
+  const uz = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+  /* ---------- MuPDF'in sayı ve dönüşüm hesabı (float32) ---------- */
+
+  const f = Math.fround;
+  /* MuPDF sayıyı float32'ye doğru yuvarlayarak okur (3000 rastgele ondalıkla PyMuPDF üstünde ölçüldü); pdf.js yol koordinatını zaten böyle verir,
+     dönüşüm ve kalınlık sayılarını float64 verir: f ile yuvarlanır */
+  /* fz_concat(A, B): önce A, sonra B; fz_transform_point */
+  const birles = (A, B) => [f(f(A[0] * B[0]) + f(A[1] * B[2])), f(f(A[0] * B[1]) + f(A[1] * B[3])), f(f(A[2] * B[0]) + f(A[3] * B[2])), f(f(A[2] * B[1]) + f(A[3] * B[3])),
+    f(f(f(A[4] * B[0]) + f(A[5] * B[2])) + B[4]), f(f(f(A[4] * B[1]) + f(A[5] * B[3])) + B[5])];
+  const donus = (M, x, y) => [f(f(f(x * M[0]) + f(y * M[2])) + M[4]), f(f(f(x * M[1]) + f(y * M[3])) + M[5])];
+  /* Python'un round(x, n)'si: ikilideki tam değere göre en yakın; tam yarıda (x·2^(n+1) tek sayı) çift olana */
+  const yuvarla = (x, n) => {
+    const k = 10 ** n, y = x * k, m = Math.floor(y);
+    if (Math.abs(y - m - 0.5) > 1e-6) return Math.round(y) / k;
+    const s = x * 2 ** (n + 1);
+    if (Number.isInteger(s) && Math.abs(s) % 2 === 1) return (m % 2 === 0 ? m : m + 1) / k;
+    return Number(x.toFixed(n));
+  };
+
+  /* Yolun PyMuPDF öğeleri (get_drawings 'items'): MuPDF'in yol kurma kuralları (fz_moveto, fz_lineto, fz_curveto, fz_closepath) ve
+     PyMuPDF'in izleyicisi (jm_checkquad, jm_checkrect). Öğeler ['l', a, b] | ['c', a, b, c, d] | ['re', [x0, y0, x1, y1]] | ['qu', [p0, p1, p2, p3]] */
+  function ogeler(buf, M) {
+    const og = [];
+    let kapat = false, son = null, cur = null, bas = null;          // MuPDF yolu: son komut, şimdiki nokta, alt yolun başı (ham koordinat)
+    let lp = null, ilk = null, hareket = false, say = 0;            // izleyici: lastpoint, firstpoint, havemove, linecount
+    const esit = (p, q) => p[0] === q[0] && p[1] === q[1];
+    const lineto = (x, y) => {
+      const p = donus(M, x, y);
+      og.push(['l', lp, p]); lp = p;
+      if (++say === 4) {                                             // kapanan dört çizgi dörtgen olur
+        const n = og.length;
+        if (esit(og[n - 1][2], og[n - 4][1])) { og.splice(n - 4, 4, ['qu', [og[n - 4][1], og[n - 3][1], og[n - 2][1], og[n - 1][1]]]); say = 0; }
+      }
+    };
+    const cizgi = (x, y) => {                                        // fz_lineto: ilk komutsa yok sayılır, aynı yere çizgi atlanır (taşımadan hemen sonra değilse)
+      if (son === null || (son !== 'm' && x === cur[0] && y === cur[1])) return;
+      lineto(x, y); son = 'l'; cur = [x, y];
+    };
+    const kapa = () => {
+      if (say === 3) {                                               // kapatılan üç çizgi eksenlere paralelse dikdörtgen
+        say = 0;
+        const n = og.length, ll = og[n - 3][1], lr = og[n - 3][2], ur = og[n - 1][1], ul = og[n - 1][2];
+        if (ll[1] === lr[1] && ll[0] === ul[0] && ur[1] === ul[1] && ur[0] === lr[0]) { og.splice(n - 3, 3, ['re', ul[1] < lr[1] ? [ul[0], ul[1], lr[0], lr[1]] : [ll[0], ll[1], ur[0], ur[1]]]); return; }
+      }
+      say = 0;
+      if (hareket) { if (!esit(lp, ilk)) { og.push(['l', lp, ilk]); lp = ilk; } kapat = false; }
+      else kapat = true;
+      hareket = false;
+    };
+    for (let j = 0; j < buf.length;) {
+      const op = buf[j++];
+      if (op === 0) {
+        const x = buf[j], y = buf[j + 1]; j += 2;
+        son = 'm'; cur = bas = [x, y];
+        lp = ilk = donus(M, x, y); hareket = true; say = 0;
+      } else if (op === 1) {
+        cizgi(buf[j], buf[j + 1]); j += 2;
+      } else if (op === 2 || op === 3) {
+        let x1, y1, x2, y2, x3, y3;
+        if (op === 2) { [x1, y1, x2, y2, x3, y3] = [0, 1, 2, 3, 4, 5].map(e => buf[j + e]); j += 6; }
+        else { const [qx, qy, ex, ey] = [0, 1, 2, 3].map(e => buf[j + e]); j += 4; if (!cur) continue; [x1, y1, x2, y2, x3, y3] = [cur[0] + 2 / 3 * (qx - cur[0]), cur[1] + 2 / 3 * (qy - cur[1]), ex + 2 / 3 * (qx - ex), ey + 2 / 3 * (qy - ey), ex, ey]; }
+        if (son === null) continue;
+        const [x0, y0] = cur;                                        // fz_curveto: düz eğri çizgidir
+        if (x0 === x1 && y0 === y1) {
+          if (x2 === x3 && y2 === y3) { if (!(x1 === x2 && y1 === y2 && son !== 'm')) cizgi(x3, y3); continue; }
+          if (x1 === x2 && y1 === y2) { cizgi(x3, y3); continue; }
+        } else if (x1 === x2 && y1 === y2 && x2 === x3 && y2 === y3) { cizgi(x3, y3); continue; }
+        say = 0;
+        const p3 = donus(M, x3, y3);
+        og.push(['c', lp, donus(M, x1, y1), donus(M, x2, y2), p3]); lp = p3;
+        son = 'c'; cur = [x3, y3];
+      } else if (op === 4) {
+        if (son === null || son === 'h') continue;                   // kapalıyı yeniden kapatmak bir şey yapmaz
+        kapa(); son = 'h'; cur = bas;
+      }
+    }
+    return [og, kapat];
+  }
+
+  const carp = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+
+  /* ---------- Parçaları zincirleme (cizim.py'deki zincirle, coz, surer, kesikten ile aynı) ---------- */
+
+  const birim = (a, b) => { const d = uz(a, b); return d > 1e-9 ? [(b[0] - a[0]) / d, (b[1] - a[1]) / d] : null; };
+  /* Python'un sum'ı gibi telafili toplama (Neumaier); sonuçlar cizim.py'ninkiyle bire bir kalsın */
+  const topla = l => { let s = 0, c = 0; for (const x of l) { const t = s + x; c += Math.abs(s) >= Math.abs(x) ? (s - t) + x : (x - t) + s; s = t; } return s + c; };
+  function zincirle(parcalar) {
+    const sonuc = [];
+    let zincir = [];
+    for (const Q of parcalar) {
+      if (zincir.length && uz(zincir[zincir.length - 1][zincir[zincir.length - 1].length - 1], Q[0]) <= BOSLUK) zincir.push(Q);
+      else { sonuc.push(...coz(zincir)); zincir = [Q]; }
+    }
+    return [...sonuc, ...coz(zincir)];
+  }
+  function coz(zincir) {
+    const bosluk = [];
+    for (let i = 1; i < zincir.length; i++) if (uz(zincir[i - 1][zincir[i - 1].length - 1], zincir[i][0]) > DEGDI) bosluk.push(i);
+    if (bosluk.length > 3 && bosluk.reduce((t, i) => t + (surer(zincir[i - 1], zincir[i]) ? 1 : 0), 0) > 0.6 * bosluk.length) return [kesikten(zincir)];
+    const sonuc = [], uclar = [0, ...bosluk], sonlar = [...bosluk, zincir.length];
+    for (let j = 0; j < uclar.length; j++) {
+      const a = uclar[j], b = sonlar[j];
+      if (a >= b) continue;
+      const P = [zincir[a][0], ...zincir.slice(a, b).flatMap(Q => Q.slice(1))], kapali = P.length > 3 && uz(P[0], P[P.length - 1]) <= DEGDI;
+      sonuc.push([kapali ? P.slice(0, -1) : P, kapali]);
+    }
+    return sonuc;
+  }
+  function surer(P, Q) {
+    const boy = P.length > 1 ? uz(P[P.length - 2], P[P.length - 1]) : 0;
+    if (boy < 0.8) return true;
+    const u = birim(P[P.length - 2], P[P.length - 1]), ara = [Q[0][0] - P[P.length - 1][0], Q[0][1] - P[P.length - 1][1]];
+    return ara[0] * u[0] + ara[1] * u[1] > 0 && Math.abs(ara[0] * u[1] - ara[1] * u[0]) < 0.1 + 0.1 * Math.hypot(...ara);
+  }
+  function oturt(p) {
+    const m = [0, 1].map(i => topla(p.map(q => q[i])) / p.length);
+    const xx = topla(p.map(q => (q[0] - m[0]) * (q[0] - m[0]))), yy = topla(p.map(q => (q[1] - m[1]) * (q[1] - m[1]))), xy = topla(p.map(q => (q[0] - m[0]) * (q[1] - m[1])));
+    const a = 0.5 * Math.atan2(2 * xy, xx - yy), u = [Math.cos(a), Math.sin(a)];
+    return [m, (p[p.length - 1][0] - p[0][0]) * u[0] + (p[p.length - 1][1] - p[0][1]) * u[1] >= 0 ? u : [-u[0], -u[1]]];
+  }
+  function kesisim(a, u, c, v) {
+    const det = u[0] * v[1] - u[1] * v[0];
+    if (Math.abs(det) < 0.02) return null;
+    const t = ((c[0] - a[0]) * v[1] - (c[1] - a[1]) * v[0]) / det;
+    return [a[0] + u[0] * t, a[1] + u[1] * t];
+  }
+  function kesikten(zincir) {
+    const n = [], bosluk = new Set();
+    for (const Q of zincir) Q.forEach((q, i) => {
+      if (!n.length || uz(q, n[n.length - 1]) > 1e-6) {
+        if (n.length && !i && uz(q, n[n.length - 1]) > DEGDI) bosluk.add(n.length - 1);
+        n.push(q);
+      }
+    });
+    const sapan = (a, b) => {
+      const u = birim(n[a], n[b]);
+      let en = [0, a];
+      for (let k = a + 1; k < b; k++) { const d = u ? Math.abs((n[k][0] - n[a][0]) * u[1] - (n[k][1] - n[a][1]) * u[0]) : uz(n[k], n[a]); if (d >= en[0]) en = [d, k]; }       // eşitte sonraki (Python'da (uzaklık, sıra) çiftlerinin max'ı gibi)
+      return en;
+    };
+    const bol = new Set([0, n.length - 1]), yigin = [[0, n.length - 1]];
+    while (yigin.length) {
+      const [a, b] = yigin.pop(), [m, k] = sapan(a, b);
+      if (m > PAY) { bol.add(k); yigin.push([a, k], [k, b]); }
+    }
+    const B = [...bol].sort((x, y) => x - y);
+    for (let k = 1; k < B.length - 1;) { if (sapan(B[k - 1], B[k + 1])[0] <= PAY) { B.splice(k, 1); k = Math.max(1, k - 1); } else k++; }
+    const cizilen = (a, b) => { const l = []; for (let k = a; k < b; k++) if (!bosluk.has(k)) l.push(uz(n[k], n[k + 1])); return topla(l); };
+    let duz = [];
+    for (let j = 0; j + 1 < B.length; j++) if (cizilen(B[j], B[j + 1]) > 0.15) duz.push(n.slice(B[j], B[j + 1] + 1));
+    if (duz.length < 2) return [[n[0], n[n.length - 1]], false];
+    let dogru = duz.map(oturt);
+    const kapali = uz(n[0], n[n.length - 1]) <= 2 * BOSLUK;
+    if (kapali && duz.length > 3) {
+      const [m, u] = dogru[0], [c, v] = dogru[dogru.length - 1];
+      if (Math.abs(u[0] * v[1] - u[1] * v[0]) < 0.03 && Math.abs((c[0] - m[0]) * u[1] - (c[1] - m[1]) * u[0]) < 2 * PAY) {
+        duz[0] = [...duz.pop(), ...duz[0]];
+        dogru = [oturt(duz[0]), ...dogru.slice(1, -1)];
+      }
+    }
+    const kose = [];
+    for (let k = kapali ? 0 : 1; k < duz.length; k++) {
+      const [m, u] = dogru[(k - 1 + dogru.length) % dogru.length], [c, v] = dogru[k], x = kesisim(m, u, c, v);
+      kose.push(x && uz(x, duz[k][0]) <= 3 * BOSLUK ? x : duz[k][0]);
+    }
+    return kapali ? [kose, kose.length > 2] : [[n[0], ...kose, n[n.length - 1]], false];
+  }
+
+  /* ---------- Okuma ---------- */
+
+  /* Bazı programlar tek çizgiyi gidip dönerek basar: bir öncekinin tersi olan çizgi atlanır */
+  const cizgiEkle = (k, a, b) => { const o = k[k.length - 1]; if (!(o && o.length === 2 && o[0][0] === b[0] && o[0][1] === b[1] && o[1][0] === a[0] && o[1][1] === a[1])) k.push([a, b]); };
+
+  async function oku(bayt) {
+    let L;
+    try { L = await yukle(); } catch { return { durum: 'pdf-kitaplik' }; }
+    let d, gorev;
+    try { gorev = L.getDocument({ data: bayt instanceof Uint8Array ? bayt : new Uint8Array(bayt), isEvalSupported: false, disableFontFace: true, verbosity: 0 }); d = await gorev.promise; }
+    catch (h) { return { durum: h && h.name === 'PasswordException' ? 'pdf-şifreli' : 'pdf-bozuk' }; }
+    let oc = null;
+    try { oc = await d.getOptionalContentConfig(); } catch { /* katmansız */ }
+    const katmanAdi = id => { try { const g = oc && oc.getGroup(id); return g && g.name || ''; } catch { return ''; } };
+    const gorunur = ozellik => { try { return !oc || oc.isVisible(ozellik); } catch { return true; } };          // kapalı katman MuPDF'te hiç okunmaz
+    const O = L.OPS, CIZEN = new Set([O.stroke, O.closeStroke, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]);
+    const RESIM = new Set([O.paintImageXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.paintImageXObjectRepeat, O.paintImageMaskXObjectRepeat, O.paintSolidColorImageMask, O.paintInlineImageXObjectGroup, O.paintImageMaskXObjectGroup].filter(x => x !== undefined));
+    const sayfalar = [];
+    let resim = false;
+    try {
+      for (let no = 1; no <= Math.min(d.numPages, EN_COK_SAYFA); no++) {
+        /* PyMuPDF gibi: noktalar döndürülmemiş sayfada, sol üstten (MuPDF'in sayfa dönüşümü float32); mm'ye çevirirken yükseklik döndürülmüş
+           sayfanınki (y yukarı) */
+        const p = await d.getPage(no), v = p.getViewport({ scale: 1, rotation: 0 }), [X0, Y0, X1, Y1] = p.view.map(v => f(v));
+        const Y = p.rotate % 180 ? f(X1 - X0) : f(Y1 - Y0), mmq = q => [q[0] * MM, (Y - q[1]) * MM];
+        const katman = [], sira = new Map(), cizgi = [], yazi = [];
+        let say = 0;
+        const kat = ad => { if (!sira.has(ad)) { sira.set(ad, katman.length); katman.push({ ad, gizli: false }); } return sira.get(ad); };
+        const yuv = x => yuvarla(x, 5);
+        const ekle = (k, p0, kapali = false) => {
+          const P = p0.filter((q, i) => !i || uz(q, p0[i - 1]) > 1e-9);
+          if (P.length > 2 && uz(P[0], P[P.length - 1]) < 1e-9) { P.pop(); kapali = true; }
+          if (P.length < 2 || !P.every(q => Number.isFinite(q[0]) && Number.isFinite(q[1]))) return;
+          say += P.length;
+          if (say > EN_COK_NOKTA) throw COK;
+          cizgi.push([k, !!(kapali && P.length > 2), P.flatMap(q => [yuv(q[0]), yuv(q[1])])]);
+        };
+
+        /* Çizimler: işlem listesinde dönüşüm, renk, kalınlık ve katman izlenir */
+        const ol = await p.getOperatorList(), kume = new Map();
+        let ctm = [1, 0, 0, -1, -X0, Y1], renk = '#000000', kalin = 1;
+        const yigin = [], katYigin = [], metinKatmani = [];
+        let yetim = 0;
+        /* Katman (OC) işareti AutoCAD'de bazen q … Q bloğunun içinde açılıp kapatılmadan kalır; PyMuPDF onu Q'da kapanmış sayar, sonraki EMC boşa düşer */
+        const katmanda = () => { for (let j = katYigin.length - 1; j >= 0; j--) if (katYigin[j].ad !== null && katYigin[j].ad !== undefined) return katYigin[j].ad; return ''; };
+        const gizlide = () => katYigin.some(x => x.gizli);
+        const METIN = new Set([O.showText, O.showSpacedText, O.nextLineShowText, O.nextLineSetSpacingShowText].filter(x => x !== undefined));
+        for (let i = 0; i < ol.fnArray.length; i++) {
+          const fn = ol.fnArray[i], a = ol.argsArray[i];
+          if (RESIM.has(fn)) { resim = true; continue; }
+          if (METIN.has(fn)) {                                         // yazının katmanı ve görünürlüğü (pdf.js yazı içeriğinde katman yok): yazı parçalarıyla sırayla eşlenir
+            const g = fn === O.showText || fn === O.showSpacedText ? a[0] : a[a.length - 1];
+            const s = Array.isArray(g) ? g.map(x => x && typeof x === 'object' && x.unicode || '').join('').replace(/\s+/g, '') : '';
+            if (s) metinKatmani.push({ ad: katmanda(), gizli: gizlide(), s });
+            continue;
+          }
+          switch (fn) {
+            case O.save: yigin.push([ctm, renk, kalin]); break;
+            case O.restore: { const s = yigin.pop(); if (s) [ctm, renk, kalin] = s; const once = katYigin.length; while (katYigin.length && katYigin[katYigin.length - 1].derin > yigin.length) katYigin.pop(); yetim += once - katYigin.length; break; }
+            case O.transform: ctm = birles([...a].map(v => f(v)), ctm); break;
+            case O.paintFormXObjectBegin: yigin.push([ctm, renk, kalin]); if ((Array.isArray(a[0]) || ArrayBuffer.isView(a[0])) && a[0].length === 6) ctm = birles([...a[0]].map(v => f(v)), ctm); break;
+            case O.paintFormXObjectEnd: { const s = yigin.pop(); if (s) [ctm, renk, kalin] = s; break; }
+            case O.setLineWidth: kalin = f(a[0]); break;
+            case O.setStrokeRGBColor: renk = a[0]; break;
+            case O.beginMarkedContentProps: katYigin.push({ ad: a[0] === 'OC' && a[1] && a[1].id ? katmanAdi(a[1].id) : null, gizli: a[0] === 'OC' && !!a[1] && !gorunur(a[1]), derin: yigin.length }); break;
+            case O.beginMarkedContent: katYigin.push({ ad: null, derin: yigin.length }); break;
+            case O.endMarkedContent: if (yetim > 0) yetim--; else katYigin.pop(); break;
+            case O.constructPath: {
+              const [boya, [buf]] = a;
+              if (!CIZEN.has(boya) || !buf || gizlide()) break;
+              const [og, kapat] = ogeler(buf, ctm);
+              if (!og.length) break;
+              /* cizim.py gibi: aynı katman, renk ve kalınlık (PyMuPDF: dönüşümün ölçeği × çizgi kalınlığı, iki haneye yuvarlanmış) bir küme */
+              const ad = katmanda(), anah = JSON.stringify([ad, renk, yuvarla(Math.sqrt(Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2])) * kalin, 2)]);
+              if (!kume.has(anah)) kume.set(anah, { ad, l: [] });
+              const k = kume.get(anah).l;
+              for (const o of og) {
+                if (o[0] === 'l') cizgiEkle(k, mmq(o[1]), mmq(o[2]));
+                else if (o[0] === 'c') {
+                  const [A, B, C, D] = o.slice(1).map(mmq);
+                  k.push(Array.from({ length: 9 }, (_, t0) => { const t = t0 / 8; return [0, 1].map(e => (1 - t) ** 3 * A[e] + 3 * t * (1 - t) ** 2 * B[e] + 3 * t * t * (1 - t) * C[e] + t ** 3 * D[e]); }));
+                } else if (o[0] === 're') {
+                  const [x0, x1] = o[1][2] < o[1][0] ? [o[1][2], o[1][0]] : [o[1][0], o[1][2]], [y0, y1] = o[1][3] < o[1][1] ? [o[1][3], o[1][1]] : [o[1][1], o[1][3]];
+                  k.push([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]].map(mmq));
+                } else { const [p0, p1, p2, p3] = o[1]; k.push([p0, p3, p2, p1, p0].map(mmq)); }
+              }
+              if (kapat && 'lc'.includes(og[0][0]) && 'lc'.includes(og[og.length - 1][0])) { const s = og[og.length - 1]; k.push([mmq(s[0] === 'c' ? s[4] : s[2]), mmq(og[0][1])]); }
+              break;
+            }
+          }
+        }
+        for (const { ad, l } of kume.values()) for (const [q, kapali] of zincirle(l)) ekle(kat(ad), q, kapali);
+
+        /* Yazılar: her parçanın ilk harfinin yeri */
+        const tc = await p.getTextContent({ includeMarkedContent: true, disableNormalization: true }), tk = [], parca = [];
+        for (const it of tc.items) {
+          if (it.type === 'beginMarkedContentProps' || it.type === 'beginMarkedContent') { tk.push(it.tag === 'OC' && it.id ? { ad: katmanAdi(it.id), gizli: !gorunur({ type: 'OCG', id: it.id }) } : { ad: null, gizli: false }); continue; }
+          if (it.type === 'endMarkedContent') { tk.pop(); continue; }
+          const m = String(it.str || '').replace(/\s+/g, ' ').trim();
+          if (m && !tk.some(x => x.gizli)) parca.push([it, m, [...tk].reverse().find(x => x.ad !== null && x.ad !== undefined)]);
+        }
+        /* Parçanın yazı komutu: sayılar eşitse sırayla bire bir; değilse pdf.js'in birleştirdiği komutlar yazıdan bulunur; bulunamazsa katman işaretinden */
+        let es = parca.length === metinKatmani.length ? metinKatmani : null;
+        if (!es) {
+          es = [];
+          let j = 0;
+          for (const [, m] of parca) {
+            const hedef = m.replace(/\s+/g, ''), ilk = metinKatmani[j];
+            let s = '';
+            while (j < metinKatmani.length && s.length < hedef.length) s += metinKatmani[j++].s;
+            if (s !== hedef) { es = null; break; }
+            es.push(ilk);
+          }
+        }
+        for (const [i, [it, m, kt]] of parca.entries()) {
+          if (es && es[i].gizli) continue;                               // kapalı katmandaki yazı (MuPDF okumaz)
+          const T = carp(v.transform, it.transform), q = mmq([T[4], T[5]]);
+          const ad = es ? es[i].ad : kt ? kt.ad : '';
+          yazi.push([kat(ad), m.slice(0, 200), yuv(q[0]), yuv(q[1]), yuv(Math.hypot(it.transform[0], it.transform[1]) * MM), yuvarla(Math.atan2(-T[1], T[0]) * 180 / Math.PI, 2)]);      // boy PyMuPDF gibi yatay ölçekleme (Tz) dahil
+        }
+        sayfalar.push({ katman, cizgi, yazi });
+        p.cleanup();
+      }
+    } catch (h) {
+      if (h === COK) return { durum: 'çok-büyük' };
+      console.error(h);
+      return { durum: 'pdf-bozuk' };
+    } finally {
+      gorev.destroy();
+    }
+    if (!sayfalar.some(s => s.cizgi.length)) return { durum: resim ? 'pdf-taranmış' : 'pdf-boş' };
+    return { durum: 'tamam', tur: 'pdf', birim: null, sayfa: sayfalar };
+  }
+
+  return { oku };
+})();
 /* Ekran: sorgu formu, şematik çizim ve kapalı duran bilgi paneli */
 (() => {
   'use strict';
@@ -2731,7 +3059,8 @@ const Dxf = (() => {
   let acik = null;                                    // bilgi panelinde açık duran konu
   let ikizTaraf = [];                                 // ikizde kullanıcının seçtiği bitişik taraf, birleşik parça başına seçeneğin sırası
   let cizim = null;                                   // verilen çizim: {ad, tur, ham, es, kilit}; kilit: sınırı hangi parsele uygulandı
-  const YEREL_SUNUCU = false;  // sunucu.py ile açıldı mı; sitedeki kopyada false: DXF tarayıcıda okunur, DWG ve PDF okunmaz, plan notu metni gelmez
+  const YEREL_SUNUCU = false;  // sunucu.py ile açıldı mı; sitedeki kopyada false: DXF ve PDF tarayıcıda okunur (PDF yanındaki pdfjs/ ile), DWG okunmaz, plan notu metni gelmez
+  const DOSYADAN = location.protocol === 'file:';      // dosyadan açılan sayfa: sunucu yok, pdf.js de yüklenemez; yalnız DXF okunur
 
   /* ---------- Yazım ---------- */
 
@@ -2861,8 +3190,9 @@ const Dxf = (() => {
     'autocad-yok': 'DWG\'yi okumak için bu bilgisayarda AutoCAD gerekiyor. Çizimi DXF ya da PDF olarak kaydedip onu ver.',
     'dwg-açılmadı': 'AutoCAD bu DWG\'yi açamadı. Dosyayı AutoCAD\'de açıp DXF olarak kaydetmeyi dene.',
     'dxf-bozuk': 'DXF dosyası bozuk görünüyor, okunamadı.', 'pdf-bozuk': 'PDF dosyası bozuk görünüyor, okunamadı.', 'pdf-şifreli': 'PDF şifreli. Şifresiz hâlini ver.',
-    'pdf-taranmış': 'Bu PDF taranmış görüntü, içinde çizgi yok. DWG, DXF ya da bilgisayardan alınmış PDF ver.', 'pdf-boş': 'Bu PDF\'te çizgi yok.',
-    'çok-büyük': 'Çizim çok büyük. Yalnız parseli ve çevresini içeren bir dosya ver.', 'tanınmadı': 'Yalnız DWG, DXF ve PDF okunur.', hata: 'Çizim okunamadı.',
+    'pdf-taranmış': `Bu PDF taranmış görüntü, içinde çizgi yok. ${YEREL_SUNUCU ? 'DWG, DXF' : 'DXF'} ya da bilgisayardan alınmış PDF ver.`, 'pdf-boş': 'Bu PDF\'te çizgi yok.',
+    'çok-büyük': 'Çizim çok büyük. Yalnız parseli ve çevresini içeren bir dosya ver.', 'tanınmadı': `Yalnız ${YEREL_SUNUCU ? 'DWG, DXF ve PDF' : 'DXF ve PDF'} okunur.`, hata: 'Çizim okunamadı.',
+    'pdf-kitaplik': 'PDF okuyucu (pdf.js) yüklenemedi. Sayfayı yenile ya da çizimin DXF\'ini ver.',
   };
   const SAKLI = 'parsel-cizim';                       // sayfa yenilenince çizimdeki sınır kaybolmasın; sekme kapanınca silinir
 
@@ -3055,24 +3385,26 @@ const Dxf = (() => {
 
   async function cizimAc(dosya) {
     if (!dosya) return;
-    const dxf = /\.dxf$/i.test(dosya.name);
-    if (!YEREL_SUNUCU && !dxf) return durum(`${/\.dwg$/i.test(dosya.name) ? 'DWG' : /\.pdf$/i.test(dosya.name) ? 'PDF' : 'Bu dosya'} bu sayfada okunmuyor: çizimi AutoCAD'de DXF olarak kaydedip onu ver. DWG ve PDF yalnız stüdyodaki yerel kopyada okunur.`, true);
+    const dxf = /\.dxf$/i.test(dosya.name), pdf = /\.pdf$/i.test(dosya.name), dwg = /\.dwg$/i.test(dosya.name);
+    if (DOSYADAN && !dxf) return durum(`${dwg ? 'DWG' : pdf ? 'PDF' : 'Bu dosya'} dosyadan açılan sayfada okunmuyor: sayfayı sunucu.py ile aç ya da çizimi DXF olarak ver.`, true);
+    if (!YEREL_SUNUCU && !dxf && !pdf) return durum(`${dwg ? 'DWG' : 'Bu dosya'} bu sayfada okunmuyor: çizimi AutoCAD'de DXF ya da PDF olarak kaydedip onu ver. DWG yalnız stüdyodaki yerel kopyada okunur.`, true);
     if (sira) sira.abort();
-    const benim = sira = new AbortController(), dwg = /\.dwg$/i.test(dosya.name);
+    const benim = sira = new AbortController();
     $('bos').hidden = true;
     $('is').classList.add('bekliyor');
     isaretle();
     durum(`${dosya.name} okunuyor${dwg ? ', DWG\'yi AutoCAD çeviriyor' : ''}.`);
     const bitir = (yazi, ...alan) => { $('is').classList.remove('bekliyor'); $('bos').hidden = !!kayit; isaretle(...alan); durum(yazi, true); };
     let ham = null;
-    const tarayicida = async () => Dxf.oku(new Uint8Array(await dosya.arrayBuffer()));         // yerel sunucu yokken DXF'i sayfa okur (sonucu cizim.py'ninkiyle aynı)
+    const tarayicida = async () => { const b = new Uint8Array(await dosya.arrayBuffer()); return pdf ? PdfOku.oku(b) : Dxf.oku(b); };       // yerel sunucu yokken DXF'i ve PDF'i sayfa okur (sonucu cizim.py'ninkiyle aynı)
     try {
       ham = YEREL_SUNUCU ? await (await fetch('cizim', { method: 'POST', body: dosya, signal: benim.signal })).json() : await tarayicida();
     } catch (h) {
       if (benim.signal.aborted) return;
       console.error(h);
-      if (dxf) ham = await tarayicida();
-      else return bitir('Çizim okunamadı: yerel sunucu yanıt vermedi. sunucu.py penceresi açık mı?');
+      if (YEREL_SUNUCU && (dxf || pdf)) ham = await tarayicida().catch(h2 => { console.error(h2); return null; });       // sunucu yanıt vermezse sayfa okur
+      if (sira !== benim) return;
+      if (!ham || (YEREL_SUNUCU && ham.durum === 'pdf-kitaplik')) return bitir(YEREL_SUNUCU ? 'Çizim okunamadı: yerel sunucu yanıt vermedi. sunucu.py penceresi açık mı?' : `${dosya.name}: ${OKUNAMADI.hata}`);
     }
     if (sira !== benim) return;
     if (ham.durum !== 'tamam') return bitir(`${dosya.name}: ${OKUNAMADI[ham.durum] || OKUNAMADI.hata}`);
@@ -4166,10 +4498,12 @@ const Dxf = (() => {
   try { const s = JSON.parse(sessionStorage.getItem(SAKLI)); if (s && s.es && s.kilit) cizim = s; } catch { /* saklanan yok ya da okunmuyor */ }
   window.addEventListener('hashchange', adrestenOku);
   if (!YEREL_SUNUCU) {
+    const tur = DOSYADAN ? 'DXF' : 'DXF, PDF';
     document.body.classList.add('sunucusuz');
-    $('dosya').accept = '.dxf';
-    $('cizimAc').title = 'DXF; sayfanın üstüne de bırakabilirsin';
-    $('bos').textContent = 'Mahalle, ada ve parsel numarasını yaz; birden çok parseli 32-34 gibi ayır. Ya da çizimini aç (DXF): sınır çizimden alınır; parsel Üsküdar dışındaysa ya da çizimde ada ve parsel yoksa değerleri elle girersin.';
+    document.body.classList.toggle('dosyadan', DOSYADAN);
+    $('dosya').accept = DOSYADAN ? '.dxf' : '.dxf,.pdf';
+    $('cizimAc').title = `${DOSYADAN ? 'DXF' : 'DXF ya da PDF'}; sayfanın üstüne de bırakabilirsin`;
+    $('bos').textContent = `Mahalle, ada ve parsel numarasını yaz; birden çok parseli 32-34 gibi ayır. Ya da çizimini aç (${tur}): sınır çizimden alınır; parsel Üsküdar dışındaysa ya da çizimde ada ve parsel yoksa değerleri elle girersin.`;
   }
   mahalleleriAl();
 })();
