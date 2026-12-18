@@ -66,7 +66,8 @@ a { color: var(--ozalit); text-underline-offset: 2px; }
 .cizim { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .cizim svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .cizim svg.tasi { cursor: grabbing; }
-#bilgiAc { position: absolute; top: 10px; right: 10px; }
+.sag-ust { position: absolute; top: 10px; right: 10px; display: flex; gap: 8px; }
+#onayAc.onayli { border-color: var(--ozalit); background: var(--ozalit-acik); color: var(--ozalit); }
 .yakin { position: absolute; bottom: 10px; right: 10px; display: flex; }
 .yakin .d { min-width: 36px; padding: 2px 9px; }
 .yakin .d + .d { margin-left: -1px; }
@@ -104,6 +105,12 @@ th:last-child, td:last-child { padding-right: 0; }
 tbody tr.vurgu td { background: var(--ozalit-acik); }
 .aciklama { margin-top: 6px; font-size: 13px; color: var(--ikincil); text-wrap: pretty; }
 .dikkat { margin-top: 7px; padding: 5px 9px; background: var(--uyari-zemin); color: var(--uyari); font-size: 13.5px; text-wrap: pretty; }
+.onayli-yazi { margin-bottom: 6px; font: 600 15px var(--baslik); color: var(--ozalit); }
+.uyarilar { margin: 3px 0 0; padding-left: 18px; font-size: 13px; color: var(--uyari); }
+.uyarilar li + li { margin-top: 3px; }
+.onay-not { display: grid; gap: 3px; margin: 12px 0 8px; font-size: 13px; color: var(--ikincil); }
+.onay-not textarea { font: 14px/1.4 var(--govde); color: var(--murekkep); border: 1px solid #77817c; border-radius: 2px; padding: 5px 8px; resize: vertical; }
+.onay-not textarea:focus-visible { outline: 2px solid var(--ozalit); outline-offset: 1px; }
 .liste { margin: 0; padding-left: 17px; font-size: 14px; }
 .liste li { margin: 2px 0; }
 .ic > .d { margin-top: 10px; }
@@ -214,6 +221,10 @@ body.birak::after { content: 'Çizimi bırak: DWG, DXF ya da PDF'; position: fix
 .c-secili-bina { fill: none; stroke: #7d8782; stroke-width: 1; stroke-dasharray: 3 3; }
 .c-belediye { fill: none; stroke: #c2410c; stroke-width: 1.4; stroke-dasharray: 6 4; }
 .c-kot { fill: #3d4549; }
+.c-hkot { fill: #858e8a; }
+.c-hkot.yol { fill: #3d4549; }
+svg .y-hkot { fill: #5f6965; }
+svg .y-ykot { fill: var(--ozalit); }
 .c-vurgu { fill: none; stroke: var(--ozalit); stroke-width: 6; stroke-linecap: round; }
 .c-no circle { fill: #fff; stroke: var(--murekkep); stroke-width: 1.1; }
 .c-no.vurgu circle { fill: var(--ozalit); stroke: var(--ozalit); }
@@ -247,7 +258,7 @@ svg > .c-hedef { fill: none; stroke: transparent; stroke-width: 16; pointer-even
   <section class="pafta" aria-label="Şematik çizim">
     <div class="cizim" id="kutu">
       <svg id="cizim" role="img"></svg>
-      <button type="button" class="d" id="bilgiAc" aria-expanded="false" aria-controls="bilgi">Bilgiler<span id="uyariSay"></span></button>
+      <div class="sag-ust"><button type="button" class="d" id="onayAc">Onaya sun</button><button type="button" class="d" id="bilgiAc" aria-expanded="false" aria-controls="bilgi">Bilgiler<span id="uyariSay"></span></button></div>
       <div class="yakin"><button type="button" class="d" id="uzaklas" aria-label="Uzaklaş">−</button><button type="button" class="d" id="yaklas" aria-label="Yaklaş">+</button><button type="button" class="d" id="sigdir">Sığdır</button></div>
       <div class="aci" id="aci" role="group" aria-label="Bina köşeleri" hidden><button type="button" class="d" data-aci="dik" aria-pressed="true" title="Köşeler 90 derecede kalır">90°</button><button type="button" class="d" data-aci="serbest" aria-pressed="false" title="Köşe serbest gider, kenarlar açılı olabilir">Serbest</button></div>
     </div>
@@ -731,6 +742,8 @@ const Servis = (() => {
   const KOK = 'https://harita.uskudar.bel.tr/server/rest/services/KENTREHBERI/';
   const KENT = 'EH_SEFFAF_HARITA_NoJoin/MapServer/', PLAN = 'PlanBinaYok/MapServer/', SILUET = 'SILUET_SINIRI/MapServer/';
   const TM30 = 5254;                         // TUREF / TM30: ölçüler gerçek metre
+  /* Kotlar: belediyenin 2022 halihazır haritası (yol kotu ve kot noktası yazıları, yol yüzeyinin 3B çizgileri). Mutlak kot, bilgi amaçlı */
+  const HALIHAZIR = 'https://harita.uskudar.bel.tr/server/rest/services/ALTLIKHARITA/HALIHAZIR2022/MapServer/';
   const PAY = 60;                            // parselin çevresinden alınan şerit (m)
   const YUK = 6;                             // aynı anda giden istek
 
@@ -763,7 +776,7 @@ const Servis = (() => {
     for (let deneme = 0; ; deneme++) {
       try {
         const z = { signal: AbortSignal.any([sinyal, AbortSignal.timeout(25000)]) };
-        const y = await fetch(KOK + yol + (uzun ? '' : '?' + govde), uzun ? { ...z, method: 'POST', body: govde } : z);
+        const y = await fetch((yol.startsWith('https://') ? '' : KOK) + yol + (uzun ? '' : '?' + govde), uzun ? { ...z, method: 'POST', body: govde } : z);
         if (!y.ok) throw new Error('HTTP ' + y.status);
         const j = await y.json();
         if (j.error) throw new Error(j.error.message || 'servis hatası');
@@ -843,6 +856,8 @@ const Servis = (() => {
     }, sinyal)).results]);
     isler.push(['planAlani', () => sorgu(PLAN + 205, { ...parselde, outFields: 'PLANADI,ONAYTARIHI,BITISTARIHI,ETKINMI,EDILGIN_PLANDEGISIK_ID', returnGeometry: true, maxAllowableOffset: 0.02 }, sinyal)]);
     isler.push(['siluet', async () => (await istek(SILUET + '1/query', { ...parselde, returnCountOnly: true }, sinyal)).count > 0]);
+    isler.push(['kotYazi', () => sorgu(HALIHAZIR + 4, { ...zarf, where: "KATMAN IN ('Y_YOL_KOTU','Y_KOT_NOKTASI')", outFields: 'OBJECTID,KATMAN,KOT' }, sinyal)]);
+    isler.push(['kotYol', () => sorgu(HALIHAZIR + 7, { ...zarf, where: "KATMAN='YOL_SOSE'", outFields: 'OBJECTID,KATMAN', returnZ: true }, sinyal)]);
     const son = {}, sira = [...isler];
     let biten = 0;
     ilerleme(0, isler.length);
@@ -856,7 +871,7 @@ const Servis = (() => {
     return son;
   }
 
-  return { KOK, PAY, PLAN_ADASI, mahalleler, numaralar, adaMahallesi, parselBul, cevreGetir };
+  return { KOK, HALIHAZIR, PAY, PLAN_ADASI, mahalleler, numaralar, adaMahallesi, parselBul, cevreGetir };
 })();
 /* Bina: çekme sınırının içinde binanın oturumu ve onu sürükleyerek değiştirmek. Hesaplar oturum/index.html'dekilerin aynısıdır (orada 52 örnekle
    sınandı); yalnız binanın içinde kalacağı yer birden çok olabilir: ikizde iki taraf, bölünmüş çekme sınırı. Çokgenler saatin tersi yönündedir. */
@@ -1694,6 +1709,7 @@ const Kayit = (() => {
   const H = Hesap;
 
   const KALDIRIM = 1;                        // şematik kaldırım genişliği (m); belediyenin kaydında yok
+  const KOT_YAKIN = 25;                      // haritadaki kot yazılarından parselin bu kadar çevresindekiler kayda girer (m)
   const GECIT = 10;                          // ekseni çizilmemiş aralık, karşı parsel bundan yakınsa yol sayılır (m)
 
   const yuv = (x, n = 3) => Math.round(x * 10 ** n) / 10 ** n;
@@ -1811,6 +1827,26 @@ const Kayit = (() => {
     const kot = (cizim ? cizim.kot : []).map(k => ({ deger: k.deger, yer: yerel([k.yer])[0] }));
     for (const b of birlesik) b.kot = yolKotlari(b.sinir, b.kenar.map(k => k.bakis.some(x => x.yol && x.yol.hat)), kot);
 
+    /* ---- haritadaki kotlar: belediyenin 2022 halihazır haritasında yol kotu ve kot noktası yazıları, yol yüzeyi çizgilerinin köşeleri.
+       0 kayıtta kotun yazılmadığı demektir. Yola bakan her kenarın önündeki yol kotu bunlardan aradeğerlenir ---- */
+    const makul = z => typeof z === 'number' && Number.isFinite(z) && z !== 0 && z > -20 && z < 1000;
+    const haritaKot = [
+      ...al('kotYazi').filter(f => f.geometry && makul(f.attributes.KOT)).map(f => ({ deger: f.attributes.KOT, yer: [f.geometry.x - bas[0], f.geometry.y - bas[1]], tur: f.attributes.KATMAN === 'Y_YOL_KOTU' ? 'yol' : 'nokta' })),
+      ...al('kotYol').flatMap(f => ((f.geometry && f.geometry.paths) || []).flatMap(c => c.filter(q => q.length > 2 && makul(q[2])).map(q => ({ deger: q[2], yer: [q[0] - bas[0], q[1] - bas[1]], tur: 'sose' })))),
+    ];
+    const yolaBakar = k => k.bakis.some(x => x.yol && (x.yol.hat || x.yol.karsi && x.yol.karsi <= GECIT));
+    for (const b of birlesik) b.yolKotu = b.kenar.map((k, i) => yolaBakar(k) ? yolKotuBul(b.sinir, i, k, haritaKot) : null);
+    const sinirdan = q => Math.min(...parca.map(b => b.tam.reduce((m, a, i) => Math.min(m, H.parcada(q, a, b.tam[(i + 1) % b.tam.length])[1]), Infinity)));
+    const parseldeMi = q => parca.some(b => H.icinde(q, b.tam));
+    const kullanilan = new Set(birlesik.flatMap(b => b.yolKotu.filter(Boolean).flatMap(y => y.kullanilan)));
+    const kotYakin = haritaKot.filter(o => kullanilan.has(o) || o.tur !== 'sose' && (parseldeMi(o.yer) || sinirdan(o.yer) <= KOT_YAKIN));
+    /* Çizimin kotları haritanınkinden sabit bir farkla ayrılıyorsa çizim kendi başlangıcına (röper) göre yazılmıştır: yol köşelerinde fark */
+    const fark = birlesik.flatMap(b => b.kot.map((c, i) => {
+      const n = b.kot.length, e1 = b.yolKotu[i], e0 = b.yolKotu[(i - 1 + n) % n], h = e1 && e1.bas !== null ? e1.bas : e0 && e0.son !== null ? e0.son : null;
+      return c === null || h === null ? null : h - c;
+    })).filter(x => x !== null).sort((a, b) => a - b);
+    const kotFarki = fark.length ? { orta: fark.length % 2 ? fark[(fark.length - 1) / 2] : (fark[fark.length / 2 - 1] + fark[fark.length / 2]) / 2, enAz: fark[0], enCok: fark[fark.length - 1], n: fark.length } : null;
+
     /* ---- plandaki bloktan oturum sınırı ----
        Planda blok çizilmişse binanın oturacağı yeri o çizgi belirler, nizam ne olursa olsun (İstanbul İmar Yönetmeliği md. 20/2); çizilmemişse Oturum bahçe mesafelerinden bulur.
        Komşu bloğun parsele birkaç desimetre binen şeridi oturum yeri değildir: ortalama eni 1 m'den az parça sayılmaz */
@@ -1853,10 +1889,13 @@ const Kayit = (() => {
         belediye: { alan: yuv(belediye.reduce((t, b) => t + H.alan(b.tam), 0), 2), sinir: halka(belediye.map(b => b.tam)) },
       },
       kot: kot.map(k => ({ deger: k.deger, yer: k.yer.map(v => yuv(v)) })),
+      kotHarita: haritaKot.length ? { kaynak: 'Üsküdar Belediyesi halihazır haritası (2022)', adres: Servis.HALIHAZIR, nokta: kotYakin.map(o => ({ deger: yuv(o.deger, 2), yer: o.yer.map(v => yuv(v)), tur: o.tur, parselde: parseldeMi(o.yer) })) } : null,       // nokta: parselde ve 25 m çevresinde yol kotu ('yol') ve kot noktası ('nokta'); yol kotunda kullanılan yol yüzeyi köşeleri ('sose')
+      kotFarki: kotFarki && { orta: yuv(kotFarki.orta, 2), enAz: yuv(kotFarki.enAz, 2), enCok: yuv(kotFarki.enCok, 2), n: kotFarki.n },       // harita − çizim, yol köşelerinde
       kaldirim: KALDIRIM,
       oturum: blok && { kaynak: blok.kaynak, alan: blok.alan === null ? null : yuv(blok.alan, 2), parca: blok.parca.map(p => ({ alan: yuv(p.alan, 2), sinir: halka([p.sinir])[0], blok: p.blok })) },       // blok[i]: sinir[i]–sinir[i+1] planın blok çizgisi
       birlesik: birlesik.map(b => ({                                       // tam: kayıttaki köşelerle sınır; sinir[i]–sinir[i+1] = kenar[i]; kot[i]: sinir[i] köşesindeki yol kotu (çizimden) ya da null; bakis.yol.acik: önü yol değil, parselsiz açık alan; eksen: yolun eksenine uzaklık, eksen çizilmemişse null
         parsel: b.parsel, alan: yuv(b.alan, 2), tam: halka([b.tam])[0], sinir: halka([b.sinir])[0], kot: b.kot,
+        yolKotu: b.yolKotu.map(y => y && { bas: y.bas === null ? null : yuv(y.bas, 2), orta: y.orta === null ? null : yuv(y.orta, 2), son: y.son === null ? null : yuv(y.son, 2), ornek: y.ornek, aradeger: y.aradeger, olcu: y.olcu.map(q => ({ s: yuv(q.s, 2), z: yuv(q.z, 2), n: q.n, enAz: yuv(q.enAz, 2), enCok: yuv(q.enCok, 2) })) }),       // kenar başına önündeki yol kotu (haritadan): sinir[i], kenarın ortası, sinir[i+1]; olcu: kenar boyunca ölçüler (s: baştan m), aradeger: ölçüler kenarın ortasının iki yanında
         kenar: b.kenar.map(e => ({ boy: yuv(e.boy, 2), bakis: e.bakis.map(x => ({ t0: yuv(x.t0, 2), t1: yuv(x.t1, 2), ...(x.yol ? { yol: { ad: x.yol.ad, acik: !x.yol.hat && !(x.yol.karsi && x.yol.karsi <= GECIT), eksen: x.yol.eksen && yuv(x.yol.eksen, 2), karsi: x.yol.karsi && yuv(x.yol.karsi, 2), yer: x.yol.yer && yuv(x.yol.yer, 2), aralik: x.yol.aralik && x.yol.aralik.map(v => yuv(v, 2)), plan: x.yol.plan && yuv(x.yol.plan, 2) } } : { komsu: x.komsu }) })) })),
       })),
       delikli: delik,
@@ -1980,6 +2019,27 @@ const Kayit = (() => {
     }
     return true;
   }
+  /* Yola bakan i. kenarın önündeki yol kotu: kenarın önündeki şeritte (yolun öbür yüzüne kadar) haritanın yol kotları kenar boyunca sıralanır,
+     birbirine 1 m'den yakın olanlar ortalanır; kenarın başında, ortasında ve sonunda iki yanındaki en yakın değerden doğrusal aradeğer.
+     Yalnız bir yanda değer varsa 5 m'ye kadar en yakını alınır, daha uzaksa yok. Kot noktaları yol yüzeyi olmayabilir, katılmaz */
+  function yolKotuBul(sinir, i, kenar, ornek) {
+    const n = sinir.length, a = sinir[i], b = sinir[(i + 1) % n], L = H.uzak(a, b), u = H.birim(a, b), N = H.dik(sinir, i);
+    const eksen = kenar.bakis.filter(x => x.yol && x.yol.eksen).map(x => x.yol.eksen), derin = eksen.length ? 2 * Math.max(...eksen) + 2 : 16;
+    const s = ornek.filter(o => o.tur !== 'nokta').map(o => { const v = H.fark(o.yer, a); return { s: H.ic(v, u), d: H.ic(v, N), z: o.deger, o }; })
+      .filter(o => o.d > -0.5 && o.d < derin && o.s > -5 && o.s < L + 5).sort((x, y) => x.s - y.s);
+    const p = [];
+    for (const o of s) { const k = p[p.length - 1]; if (k && o.s - k.s0 < 1) { k.n++; k.s += (o.s - k.s) / k.n; k.z += (o.z - k.z) / k.n; k.enAz = Math.min(k.enAz, o.z); k.enCok = Math.max(k.enCok, o.z); } else p.push({ s0: o.s, s: o.s, z: o.z, n: 1, enAz: o.z, enCok: o.z }); }
+    if (!p.length) return null;
+    const at = t => {
+      let sol = null, sag = null;
+      for (const q of p) { if (q.s <= t) sol = q; if (q.s >= t && !sag) sag = q; }
+      if (sol && sag) return sag.s - sol.s < 1e-9 ? sol.z : sol.z + (sag.z - sol.z) * (t - sol.s) / (sag.s - sol.s);
+      const q = sol || sag;
+      return Math.abs(q.s - t) <= 5 ? q.z : null;
+    };
+    return { bas: at(0), orta: at(L / 2), son: at(L), ornek: s.length, olcu: p.map(q => ({ s: q.s, z: q.z, n: q.n, enAz: q.enAz, enCok: q.enCok })), aradeger: p.length > 1 && p[0].s <= L / 2 && p[p.length - 1].s >= L / 2, kullanilan: s.map(x => x.o) };
+  }
+
   /* Yol köşelerindeki kotlar: yola bakan kenarın ucuna 1,6 m'den yakın kot yazısı, en yakın köşesinindir */
   function yolKotlari(sinir, yola, kot) {
     const n = sinir.length;
@@ -3059,6 +3119,7 @@ const PdfOku = (() => {
   let acik = null;                                    // bilgi panelinde açık duran konu
   let ikizTaraf = [];                                 // ikizde kullanıcının seçtiği bitişik taraf, birleşik parça başına seçeneğin sırası
   let cizim = null;                                   // verilen çizim: {ad, tur, ham, es, kilit}; kilit: sınırı hangi parsele uygulandı
+  let onay = null, onayDustu = null, onayNotu = '', onayAnahtar = null;      // mimar onayı: bu parselinki; düştüyse eskisi; yazılan not
   const YEREL_SUNUCU = false;  // sunucu.py ile açıldı mı; sitedeki kopyada false: DXF ve PDF tarayıcıda okunur (PDF yanındaki pdfjs/ ile), DWG okunmaz, plan notu metni gelmez
   const DOSYADAN = location.protocol === 'file:';      // dosyadan açılan sayfa: sunucu yok, pdf.js de yüklenemez; yalnız DXF okunur
 
@@ -3300,7 +3361,7 @@ const PdfOku = (() => {
   }
 
   function elleKenar(i) {                                               // çizimde ya da listede kenara dokununca yol olur ya da olmaktan çıkar; olmazsa false
-    if (!elle || !elle.yol || i < 0 || i >= elle.yol.length) return false;
+    if (!elle || !elle.yol || i < 0 || i >= elle.yol.length || onay) return false;
     if (elle.yol[i] && elle.yol.filter(Boolean).length === 1) { durum('En az bir kenar yola bakmalı. Önce öbür yola bakan kenarı işaretle.', true); return false; }
     elle.yol[i] = elle.yol[i] ? null : { genislik: 10, ad: null };
     elle.tahmin = false;
@@ -3433,6 +3494,7 @@ const PdfOku = (() => {
     parsel: 'komşu parseller', bina: 'binalar', numara: 'kapı numaraları', sokak: 'yollar', planAda: 'plan kararları', kutle: 'plan kütlesi', cephe: 'cephe çizgileri',
     olcu: 'planın ölçü çizgileri', yaklasma: 'yapı yaklaşma sınırı', adaIci: 'ada içi hatları', kaldirim: 'kaldırım', yazi: 'plan yazıları', tescilParsel: 'tescilli parseller',
     tescilBina: 'tescilli binalar', tescilAnit: 'tescilli anıtlar', tanim: 'plan adları ve sınırlar', planAlani: 'planın adı', siluet: 'silüet sınırı',
+    kotYazi: 'kot noktaları', kotYol: 'yol kotları',
   };
   const alinamadi = (...k) => k.some(x => kayit.kaynak.eksik.includes(x));
   const TESCIL = ['tescilBina', 'tescilParsel', 'tescilAnit'];
@@ -3441,6 +3503,7 @@ const PdfOku = (() => {
   function goster(uyari = '') {
     const K = kayit, eksik = K.kaynak.eksik.map(k => KATMAN[k] || k);
     vurgu = null;
+    onayBak();
     bilgiYaz();
     $('is').hidden = false;
     $('is').classList.remove('bekliyor');
@@ -3467,13 +3530,15 @@ const PdfOku = (() => {
   };
   const satirla = l => e('div', null, l.map(s => e('div', null, s)));
 
+  const planOzeti = () => { const ilk = kayit.plan.karar[0]; return ilk ? [ilk.kullanim && ad(ilk.kullanim), ilk.duzen && ad(ilk.duzen), yukseklik(ilk), katSayisi(ilk) && `${katSayisi(ilk)} kat`].filter(Boolean).join(', ') : alinamadi('planAda') ? 'alınamadı' : 'kayıt yok'; };
+
   /* Panel kapalı başlar. Her konu tek satırdır; açılınca ayrıntısı gelir ve o konunun çizimi şemaya eklenir */
   function bilgiYaz() {
-    const K = kayit, P = K.parsel, ilk = K.plan.karar[0], yakin = K.tescil[0], bakilan = K.birlesik.flatMap(b => b.kenar).flatMap(k => k.bakis).filter(x => x.yol), yollar = new Set(bakilan.map(x => x.yol.ad).filter(Boolean));
+    const K = kayit, P = K.parsel, yakin = K.tescil[0], bakilan = K.birlesik.flatMap(b => b.kenar).flatMap(k => k.bakis).filter(x => x.yol), yollar = new Set(bakilan.map(x => x.yol.ad).filter(Boolean));
     const konu = (kod, baslik, ozet, ic) => e('details', { name: 'bilgi', 'data-konu': kod, open: acik === kod && '', ontoggle: konuDegisti },
       e('summary', null, e('b', null, baslik), e('i', { hidden: '' }, 'uyarı'), e('span', null, ozet)), e('div', { class: 'ic' }, ic));
     const alan = toplamAlan();
-    const plan = ilk ? [ilk.kullanim && ad(ilk.kullanim), ilk.duzen && ad(ilk.duzen), yukseklik(ilk), katSayisi(ilk) && `${katSayisi(ilk)} kat`].filter(Boolean).join(', ') : alinamadi('planAda') ? 'alınamadı' : 'kayıt yok';
+    const plan = planOzeti();
     const sinir = yakin ? (yakin.uzaklik === 0 ? 'parselde tescil kaydı' : `tescilli yapı ${sayi(yakin.uzaklik)} m`) : K.sinirlar.length ? ad(K.sinirlar[0].ad) : alinamadi(...TESCIL, 'tanim') ? 'alınamadı' : 'kayıt yok';
     const odak = $('bilgi').contains(document.activeElement) ? document.activeElement : null, imlecYeri = odak && typeof odak.selectionStart === 'number' ? [odak.selectionStart, odak.selectionEnd] : null;
     let elleD = K.elle && elle ? $('bilgi').querySelector('details[data-konu="elle"]') : null;
@@ -3482,6 +3547,7 @@ const PdfOku = (() => {
       elleD.querySelector('summary span').textContent = elleOzeti();
       const f = elleFormu(), ic = elleD.querySelector('.ic');
       if (ic.firstChild !== f) ic.replaceChildren(f);
+      for (const x of f.querySelectorAll('input, select, textarea, button')) x.disabled = !!onay;          // onaylıyken değerler kilitli
     }
     $('bilgi').replaceChildren(
       elleD || '',
@@ -3490,10 +3556,13 @@ const PdfOku = (() => {
       konu('oturum', 'Oturum sınırı', oturumOzeti(), oturumBolumu()),
       konu('plan', 'Plan kararı', plan, planBolumu()),
       konu('kenar', 'Kenarlar ve yollar', `${kenarlar().length} kenar, ${yollar.size ? `${yollar.size} yol` : bakilan.some(x => !x.yol.acik) ? 'adsız yol' : bakilan.length ? 'açık alan' : 'yola bakmıyor'}`, kenarBolumu()),
+      konu('kot', 'Kotlar', kotOzeti(), kotBolumu()),
       K.elle ? '' : konu('sinir', 'Sınırlar ve tescil', sinir, sinirBolumu()),
       K.elle ? '' : konu('not', 'Plan notları', '', e('div', { id: 'not' })),
-      konu('kaynak', 'Kaynak', saat(K.kaynak.zaman), kaynakBolumu()));
+      konu('kaynak', 'Kaynak', saat(K.kaynak.zaman), kaynakBolumu()),
+      konu('onay', 'Mimar onayı', onayOzeti(), []));
     if (odak && odak.isConnected && document.activeElement !== odak) { odak.focus({ preventScroll: true }); if (imlecYeri) try { odak.setSelectionRange(...imlecYeri); } catch { /* seçilemeyen kutu */ } }
+    onayYenile();
     uyariSay();
   }
 
@@ -3513,6 +3582,7 @@ const PdfOku = (() => {
       n += k;
     }
     $('uyariSay').textContent = n ? `${n} uyarı` : '';
+    if (!onay) onayYenile();                           // onaya sunulan listedeki açık uyarılar güncel kalsın
   }
 
   /* Sınır çizimdense alanı da çizimdendir; değilse belediyenin yazdığı alan, o da yoksa ölçülen */
@@ -3526,7 +3596,7 @@ const PdfOku = (() => {
       ['İki sınırın arası', `ortalama ${cm(c.sapma.ort)}, en çok ${cm(c.sapma.enCok)}`], kot.length && ['Yol köşesi kotları', kot.map(k => sayi(k)).join(' – ')],
     ]));
     if (c.zayif) ic.push(dikkat(`Çizimdeki sınır belediye kaydından yer yer ${sayi(c.sapma.enCok)} m ayrılıyor. Doğru parselin çizimi olduğuna bak.`));
-    if (cizim && cizim.es && cizim.es.ters) ic.push(e('p', { class: 'dikkat' }, 'Parsel simetriğe yakın, çizim 180° dönük de olabilir. Kotlar yanlış köşede duruyorsa ',
+    if (cizim && cizim.es && cizim.es.ters && !onay) ic.push(e('p', { class: 'dikkat' }, 'Parsel simetriğe yakın, çizim 180° dönük de olabilir. Kotlar yanlış köşede duruyorsa ',
       e('button', { type: 'button', class: 'bag', onclick: () => { const { ters, ...bu } = cizim.es; cizim.es = { ad: bu.ad, tur: bu.tur, ...ters, ters: bu }; getir(); } }, 'çevir'), '.'));
     ic.push(e('p', { class: 'aciklama' }, `Çizimde kesik çizgi belediyedeki sınır${kayit.kot.length ? ', sayılar çizimdeki kotlar' : ''}. ${c.tm ? 'Çizim zaten TM30 koordinatındaydı, yeri değişmedi.' : 'Uzunluk ve açılar dosyadaki gibi; sınır yalnız döndürülüp belediyedeki yerine en az fark bırakacak biçimde kondu.'}${c.olcek ? ' PDF\'te ölçü kâğıttan okunduğu için 1–2 cm oynayabilir; DWG daha kesindir.' : ''}`));
     return ic;
@@ -3592,7 +3662,7 @@ const PdfOku = (() => {
         yukseklik(k) && ['Yükseklik', yukseklik(k)], katSayisi(k) && ['Kat adedi', katSayisi(k)],
       ]));
       if (ikiz) {
-        const iki = ikiz.secenek.filter(s => s.temas >= 3).length > 1, t = ikiz.secenek.length > 1 && e('div', { class: 'konular', role: 'group', 'aria-label': 'Bitişik taraf' }, ikiz.secenek.map((s, j) =>
+        const iki = ikiz.secenek.filter(s => s.temas >= 3).length > 1, t = ikiz.secenek.length > 1 && !onay && e('div', { class: 'konular', role: 'group', 'aria-label': 'Bitişik taraf' }, ikiz.secenek.map((s, j) =>
           e('button', { type: 'button', 'aria-pressed': String(ikiz.secilen === j), onclick: () => { ikizTaraf[i] = j; kayit.oturum = Object.assign(Oturum.kur(kayit, ikizTaraf), { eski: o.eski }); binaTarafDegisti(); oturumYenile(); $('bilgi').querySelectorAll('[data-konu="oturum"] .konular button')[j]?.focus(); } },
             `${komsuAdi(s.ad)} parsel${ikiz.secenek.filter(x => x.ad === s.ad).length > 1 ? ` (${sayi(s.boy)} m)` : ''}`)));
         if (!ikiz.secenek.length) ic.push(dikkat('İkiz nizam ama parselin bitişebileceği yan komşu bulunamadı; dört yanı çekili çizildi.'));
@@ -3602,9 +3672,10 @@ const PdfOku = (() => {
       if (b.bina) {
         const yan = ikiz && ikiz.secilen === null ? [...new Set(b.yerler.filter(y => Bina.icerir(y.p, b.bina.sinir)).map(y => y.secenek))] : [];
         if (yan.length === 1 && yan[0] !== null) ic.push(e('p', { class: 'aciklama' }, `Bina şimdilik ${komsuAdi(ikiz.secenek[yan[0]].ad)} parsel tarafına bitişik duruyor.`));
-        if (dikAci && !Bina.dikMi(b.bina.sinir)) ic.push(b.dikOlmaz ? dikkat(`Bu çekme sınırına ${Bina.EN_AZ} m²'lik dik açılı bina sığmıyor; bina serbest biçimde.`)
+        if (onay) ic.push(e('p', { class: 'aciklama' }, 'Bina onaylı, kilitli. Değiştirmek için “Mimar onayı” konusundan onayı kaldır.'));
+        else if (dikAci && !Bina.dikMi(b.bina.sinir)) ic.push(b.dikOlmaz ? dikkat(`Bu çekme sınırına ${Bina.EN_AZ} m²'lik dik açılı bina sığmıyor; bina serbest biçimde.`)
           : e('p', { class: 'aciklama' }, 'Bina şimdi dik açılı değil. ', e('button', { type: 'button', class: 'd', onclick: dikYapHepsi }, 'Binayı dik yap')));
-        ic.push(e('p', { class: 'aciklama' }, `Kesik mavi çizgi binanın yaklaşabileceği en dış yer, dolu mavi bina. Bina bu çizgiyi geçmez, tabanı ${m2(b.enCok)} değerini aşmaz. Binayı, kenarını ya da köşesini sürükle; ${dikAci ? 'şimdi 90° açık: köşeler dik kalır, köşeyi çekince iki kenarı koşut kayar.' : 'şimdi Serbest: köşe serbest gider, kenarlar açılı olabilir.'} Bunu çizimin sağ altındaki 90° / Serbest düğmesiyle değiştir.`),
+        if (!onay) ic.push(e('p', { class: 'aciklama' }, `Kesik mavi çizgi binanın yaklaşabileceği en dış yer, dolu mavi bina. Bina bu çizgiyi geçmez, tabanı ${m2(b.enCok)} değerini aşmaz. Binayı, kenarını ya da köşesini sürükle; ${dikAci ? 'şimdi 90° açık: köşeler dik kalır, köşeyi çekince iki kenarı koşut kayar.' : 'şimdi Serbest: köşe serbest gider, kenarlar açılı olabilir.'} Bunu çizimin sağ altındaki 90° / Serbest düğmesiyle değiştir.`),
           e('p', { class: 'aciklama' }, `Kenara çift tıklayınca yeni köşe olur. Köşeyi kaldırmak için köşeyi seç, yanında çıkan × düğmesine bas; köşeye çift tıklamak ya da Delete de olur. ${dikAci ? '90°\'de köşe, basamağı komşu kenarın hizasına çekilerek kalkar; dikdörtgenin köşesi kalkmaz.' : 'Serbest\'te iki komşu köşe düz bir kenarla birleşir.'} Seçiliyken ok tuşları 10 cm, Shift ile 1 m kaydırır; Ctrl+Z geri alır.`),
           e('button', { type: 'button', class: 'd', onclick: binaBastan }, 'Binayı ilk yerine al'));
       } else ic.push(e('p', { class: 'aciklama' }, `Çizimde kesik mavi: binanın yaklaşabileceği en dış çizgi. Burada ${Bina.EN_AZ} m²'lik bina bile sığmıyor.`));
@@ -3767,14 +3838,162 @@ const PdfOku = (() => {
         return e('li', null, `${p.no}: `, bag(IMAR_DURUMU + encodeURIComponent(p.id), 'belediyenin imar durumu sayfası'), ', ', bag(TKGM + g, 'TKGM parsel sorgu'));
       })),
       e('p', { class: 'aciklama' }, `${kayit.kaynak.ad}, ${saat(kayit.kaynak.zaman)}. Belediyenin koşulu: bilgiler yalnız bilgi amaçlıdır, resmî işlemde kullanılamaz; sınırlar tasarım ve uygulama için değildir. Belediyeye haber verilmeden değiştirilemez, satılamaz, kâr amacıyla kullanılamaz.`),
-      e('p', { class: 'aciklama' }, 'Bu haritada kot, tapudaki alan ve irtifak bilgisi yok. Kaldırım da yok; çizimde her yerde 1 m alındı.'),
+      e('p', { class: 'aciklama' }, 'Kotlar aynı belediyenin 2022 halihazır haritasından. Tapudaki alan ve irtifak bu haritalarda yok. Kaldırım da yok; çizimde her yerde 1 m alındı.'),
       e('button', { type: 'button', class: 'd', id: 'indir', onclick: indir }, 'Kaydı indir'),
     ];
   }
 
+  /* ---------- Kotlar ---------- */
+
+  const yolKotlariHepsi = () => kayit.birlesik.flatMap(b => b.yolKotu || []).filter(Boolean).flatMap(y => y.olcu.flatMap(q => [q.enAz, q.enCok]));        // yola bakan kenarların önündeki ölçüler
+  const aralik = l => { const a = Math.min(...l), b = Math.max(...l); return b - a < 0.005 ? sayi(a) : `${sayi(a)} – ${sayi(b)}`; };
+  function kotOzeti() {
+    const l = yolKotlariHepsi(), c = kayit.kot.map(k => k.deger);
+    return l.length ? `yol ${aralik(l)} m` : c.length ? `çizimde ${aralik(c)}` : alinamadi('kotYazi', 'kotYol') ? 'alınamadı' : 'yok';
+  }
+
+  /* Yola bakan kenarların önündeki yol kotu (haritadan), parselin içindeki kot noktaları, çizimin kotları ve haritayla farkı */
+  function kotBolumu() {
+    const K = kayit, ic = [], satir = [], eksik = [];
+    let no = 0;
+    for (const b of K.birlesik) b.kenar.forEach((k, i) => {
+      no++;
+      const y = b.yolKotu && b.yolKotu[i], yola = k.bakis.some(x => x.yol && !x.yol.acik), yolAd = [...new Set(k.bakis.filter(x => x.yol && x.yol.ad).map(x => ad(x.yol.ad)))].join(', ');
+      const yeri = q => q.s < 0.33 * k.boy ? 'başına yakın' : q.s > 0.67 * k.boy ? 'sonuna yakın' : 'ortasında';
+      if (y && y.aradeger) satir.push([`${no}. kenar${yolAd ? ', ' + yolAd : ''}`, `${[y.bas, y.orta, y.son].map(v => v === null ? '–' : sayi(v)).join(' · ')} m, ${y.olcu.length} ölçüden`]);
+      else if (y && y.olcu.length) satir.push([`${no}. kenar${yolAd ? ', ' + yolAd : ''}`, `${y.olcu.map(q => `${q.n > 1 && q.enCok - q.enAz >= 0.1 ? `${sayi(q.enAz)} – ${sayi(q.enCok)}` : sayi(q.z)} m ${yeri(q)}`).join(', ')}; ${y.olcu.length > 1 ? 'ölçüler kenarın bir yanında' : 'kenarın önünde başka ölçü yok'}`]);
+      else if (yola && !K.elle) eksik.push(no);
+    });
+    const ici = K.kotHarita ? K.kotHarita.nokta.filter(o => o.parselde) : [], koseler = K.birlesik.flatMap(b => b.kot).filter(v => v !== null);
+    if (satir.length) ic.push(e('p', { class: 'aciklama' }, 'Yola bakan kenarın önündeki yol kotu. Kenarın iki yanında ölçü varsa başında · ortasında · sonunda aradeğer; yoksa ölçünün kendisi ve yeri. Kenar numaraları “Kenarlar ve yollar”daki gibi.'));
+    ic.push(ikili([...satir,
+      !K.elle && ['Parselin içi', ici.length ? `${ici.length} kot noktası, ${aralik(ici.map(o => o.deger))} m` : alinamadi('kotYazi') ? null : 'haritada kot noktası yok'],
+      K.kot.length && ['Çizimdeki kotlar', `${K.kot.length} yazı${koseler.length ? `; yol köşelerinde ${koseler.map(v => sayi(v)).join(', ')}` : ''}`]]));
+    if (alinamadi('kotYazi', 'kotYol')) ic.push(dikkat('Haritadaki kotlar alınamadı. Yeniden Getir\'e bas.'));
+    else if (eksik.length) ic.push(dikkat(`${sirala(eksik.map(String))}. kenarın önündeki yolda haritada kot yok; yol kotunu kot-kesit belgesinden ya da ölçüden al.`));
+    const F = K.kotFarki;
+    if (F && F.enCok - F.enAz > 1) ic.push(dikkat(`Çizimin yol köşesi kotları haritadakinden ${sayi(F.enAz)} ile ${sayi(F.enCok)} m arasında farklı; fark köşeden köşeye tutmuyor. Çizimdeki kotların yerine ve başlangıcına bak.`));
+    else if (F && Math.abs(F.orta) >= 0.3) ic.push(dikkat(`Çizimin kotları haritadakinden yaklaşık ${sayi(Math.abs(F.orta))} m ${F.orta > 0 ? 'düşük' : 'yüksek'} (${F.n === 1 ? 'bir yol köşesinde' : `${F.n} yol köşesinde ${sayi(Math.abs(F.enAz))} – ${sayi(Math.abs(F.enCok))}`}). Çizim kendi başlangıcına (röper) göre yazılmış; deniz seviyesinden kot için çizimdekilere ${F.orta > 0 ? '' : 'eksi '}${sayi(Math.abs(F.orta))} ekle.`));
+    else if (F) ic.push(e('p', { class: 'aciklama' }, `Çizimin yol köşesi kotları haritadakiyle uyumlu, en çok ${sayi(100 * Math.max(Math.abs(F.enAz), Math.abs(F.enCok)), 0)} cm fark.`));
+    ic.push(e('p', { class: 'aciklama' }, K.elle ? 'Elle girişte haritadan kot alınmaz; kotlar çizimdeki kot yazılarından.'
+      : 'Yol kotları belediyenin 2022 halihazır haritasından: yol kotu yazıları ve yol yüzeyi çizgileri, kenar boyunca doğrusal aradeğerle; deniz seviyesinden. 2022\'den sonra yol değiştiyse tutmaz. Bilgi amaçlıdır; ruhsatta belediyenin kot-kesit belgesi esas. Parselin kendi kotları için kot-kesit ya da ölçü çizimini aç.'));
+    return ic;
+  }
+
+  /* ---------- Mimar onayı ----------
+     Mimar sınırı, plan değerlerini, oturumu, binayı ve kotları onaylar. Onay bu tarayıcıda parsel (ve çizim) başına saklanır; kayıt indirilince içine girer.
+     Onaylıyken bina, 90° / Serbest ve elle girilen değerler kilitlidir. Kayıt sonradan değişirse (belediye verisi, çizim) onay düşer */
+  const ONAY_SAKLI = 'parsel-onay';
+  const onaylar = () => { try { const s = JSON.parse(localStorage.getItem(ONAY_SAKLI)); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; } };
+  function onayYaz(anahtar, v) {
+    const s = onaylar();
+    if (v) s[anahtar] = v; else delete s[anahtar];
+    for (const a of Object.keys(s).sort((x, y) => s[y].zaman - s[x].zaman).slice(50)) delete s[a];
+    try { localStorage.setItem(ONAY_SAKLI, JSON.stringify(s)); } catch { /* saklanamazsa yalnız bu açılışta geçerli */ }
+  }
+  /* Onaylanan hâlin izi: sınır, plan değerleri, oturum ve bina, elle değerler, kotlar */
+  function parmakIzi() {
+    const K = kayit, r = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v ?? null, q = h => h.map(p => p.map(r)), k = K.plan.karar[0] || {}, o = K.oturum;
+    const s = JSON.stringify([K.birlesik.map(b => q(b.tam)), ['kullanim', 'duzen', 'yukseklik', 'hmax', 'kat', 'enAzKat', 'enCokKat', 'taks', 'kaks', 'emsal', 'on', 'yan', 'arka'].map(x => r(k[x])),
+      o ? [o.kaynak, r(o.alan), (o.parca || []).map(p => q(p.sinir)), (o.bolum || []).map(b => b.bina ? q(b.bina.sinir) : null)] : null, K.elle ? K.elle.deger : null,
+      K.birlesik.map(b => (b.yolKotu || []).map(y => y && [y.bas, y.orta, y.son])), K.kot.map(x => x.deger)]);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16);
+  }
+  /* Kayıt kurulunca: bu parselin onayı varsa ve kayıt onaylanan hâldeyse geçerli, değilse düşer */
+  function onayBak() {
+    const a = binaAnahtari(), s = onaylar()[a];
+    if (a !== onayAnahtar) { onayAnahtar = a; onayNotu = ''; onayDustu = null; }
+    onay = null;
+    if (!s) return;
+    if (s.iz === parmakIzi()) { onay = s; onayDustu = null; } else { onayDustu = s; onayYaz(a, null); }
+  }
+  const acikUyarilar = () => [...$('bilgi').querySelectorAll('details:not([data-konu="onay"]) .dikkat')].map(d => d.textContent.trim()).filter(Boolean);
+  /* Onaya sunulanlar, nereden geldikleriyle */
+  function onayMaddeleri() {
+    const K = kayit, o = K.oturum, m = [];
+    m.push(['Parsel sınırı', `${m2(toplamAlan())}, ${K.elle ? `${K.elle.cizim.ad} çiziminden` : K.cizim ? `${K.cizim.ad} çiziminden` : 'belediye kaydından'}`]);
+    m.push(['Plan kararı', K.plan.karar.length ? `${planOzeti()}; ${K.elle ? 'elle girildi' : 'belediyenin plan kaydından'}` : planOzeti()]);
+    if (o && o.kaynak === 'blok') m.push(['Oturum sınırı', `${m2(o.alan)}, plandaki blok çizgisi`]);
+    else if (o && o.kaynak === 'bahce') {
+      const D = o.deger, nereden = b => b.kaynak === 'plan' ? (K.elle ? 'elle' : 'plan') : b.kaynak === 'not' ? `plan notu ${D.not.yer}` : 'yönetmelik';
+      m.push(['Bahçe mesafeleri', `ön ${sayi(D.on.m)} (${nereden(D.on)}), yan ${sayi(D.yan.m)} (${nereden(D.yan)}), arka ${sayi(D.arka.m)} m (${nereden(D.arka)})`]);
+      m.push(['TAKS', `${sayi(D.taks.m)} (${nereden(D.taks)})`]);
+      o.bolum.forEach((b, i) => m.push([`Bina${o.bolum.length > 1 ? ' ' + (i + 1) : ''}`, b.bina ? `${m2(b.bina.alan)}, en çok ${m2(b.enCok)}; ${Bina.dikMi(b.bina.sinir) ? 'köşeler dik' : 'köşeler serbest'}` : 'sığmıyor']));
+    } else m.push(['Oturum sınırı', 'çizilmedi']);
+    m.push(['Kotlar', `${kotOzeti()}${yolKotlariHepsi().length ? ', 2022 halihazır haritası' : ''}${K.kotFarki && Math.abs(K.kotFarki.orta) >= 0.3 ? `; çizim haritadan ${sayi(Math.abs(K.kotFarki.orta))} m ${K.kotFarki.orta > 0 ? 'düşük' : 'yüksek'}` : ''}`]);
+    return m;
+  }
+  const onayOzeti = () => onay ? `onaylandı, ${saat(onay.zaman)}` : 'onay bekliyor';
+  function onayBolumu() {
+    const ic = [];
+    if (onayDustu) ic.push(dikkat(`Bu parsel ${saat(onayDustu.zaman)} tarihinde onaylanmıştı; kayıt o günden bu yana değişti (belediye verisi ya da çizim). Onay kalktı; yeniden bakıp onayla.`));
+    if (onay) {
+      ic.push(e('p', { class: 'onayli-yazi' }, `Onaylandı: ${saat(onay.zaman)}`), ikili(onay.maddeler));
+      if (onay.uyari.length) ic.push(e('p', { class: 'aciklama' }, `Onaylanırken ${onay.uyari.length} uyarı açıktı:`), e('ul', { class: 'uyarilar' }, onay.uyari.map(u => e('li', null, u))));
+      if (onay.not) ic.push(e('p', { class: 'aciklama' }, 'Not: ', onay.not));
+      ic.push(e('p', { class: 'aciklama' }, 'Sınır, değerler ve bina kilitli. Kayıt indirilince onay da içinde olur.'), e('button', { type: 'button', class: 'd', onclick: onayKaldir }, 'Onayı kaldır'));
+      return ic;
+    }
+    const u = acikUyarilar();
+    ic.push(e('p', { class: 'aciklama' }, 'Bu aşamada sınırı, imar değerlerini, oturumu, binayı ve kotları mimar onaylar. Onaydan sonra bunlar kilitlenir; kayıt indirilince onay da içinde olur. Onayı kaldırınca yeniden düzenlenir.'), ikili(onayMaddeleri()));
+    if (u.length) ic.push(e('p', { class: 'aciklama' }, `Açık ${u.length} uyarı var; onaylamadan önce bak:`), e('ul', { class: 'uyarilar' }, u.map(x => e('li', null, x))));
+    ic.push(e('label', { class: 'onay-not' }, e('span', null, 'Not'), e('textarea', { id: 'onayNot', rows: '3', maxlength: '2000', placeholder: 'İsteğe bağlı: neden onaylandığı, kabuller', oninput: o => { onayNotu = o.target.value; } }, onayNotu)),
+      e('button', { type: 'button', class: 'd ana', id: 'onayla', onclick: onayla }, 'Onayla'));
+    return ic;
+  }
+  function onayYenile() {
+    const d = $('bilgi').querySelector('[data-konu="onay"]');
+    onayDugmesi();
+    if (!d) return;
+    const yazarken = document.activeElement && document.activeElement.id === 'onayNot' && d.contains(document.activeElement);
+    d.querySelector('summary span').textContent = onayOzeti();
+    d.querySelector('.ic').replaceChildren(...onayBolumu());
+    if (yazarken) { const t = $('onayNot'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+  }
+  function onayla() {
+    onay = { zaman: Date.now(), iz: parmakIzi(), maddeler: onayMaddeleri(), uyari: acikUyarilar(), not: onayNotu.trim().slice(0, 2000),
+      bina: kayit.oturum && kayit.oturum.bolum ? kayit.oturum.bolum.map(b => b.bina || null) : null, ikiz: ikizTaraf };
+    onayYaz(binaAnahtari(), onay);
+    onayDustu = null; onayNotu = '';
+    binaSecim = binaDur = null;
+    kilitYenile();
+    $('bilgi').querySelector('[data-konu="onay"] button')?.focus();
+  }
+  function onayKaldir() {
+    onayYaz(binaAnahtari(), null);
+    onay = null;
+    kilitYenile();
+    $('onayla')?.focus();
+  }
+  /* Onay değişince yalnız kilitten etkilenen yerler yenilenir (panelin tamamı değil: plan notları ayrıca gelir, silinmesin) */
+  function kilitYenile() {
+    oturumYenile(false);
+    const c = $('bilgi').querySelector('[data-konu="cizim"] .ic');
+    if (c && kayit.cizim) c.replaceChildren(...cizimBolumu());
+    if (elle && elle.form) for (const x of elle.form.querySelectorAll('input, select, textarea, button')) x.disabled = !!onay;
+    onayYenile();
+    uyariSay();
+    ciz();
+  }
+  function onayDugmesi() {
+    const d = $('onayAc');
+    d.textContent = onay ? 'Onaylandı' : 'Onaya sun';
+    d.classList.toggle('onayli', !!onay);
+    d.title = onay ? `Mimar onayı, ${saat(onay.zaman)}` : 'Sınırı, imar değerlerini, oturumu, binayı ve kotları mimarın onayına sun';
+  }
+  function onayGit() {
+    acik = 'onay';
+    if ($('bilgi').hidden) $('bilgiAc').click();
+    const d = $('bilgi').querySelector('[data-konu="onay"]');
+    if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); ($('onayla') || d.querySelector('button'))?.focus({ preventScroll: true }); }
+  }
+
   /* Sonraki aşamanın girdisi: ekrandaki her şeyin dayandığı kayıt */
   function indir() {
-    const a = e('a', { href: URL.createObjectURL(new Blob([JSON.stringify(kayit, null, 1)], { type: 'application/json' })), download: (kayit.elle ? `parsel_elle_${kayit.yer.ada || ''}_${kayit.yer.parsel || ''}.json` : `parsel_${kayit.yer.ada}_${kayit.parsel.map(p => p.no).join('-')}.json`).replace(/[\\/:*?"<>|\s]+/g, '_') });
+    const veri = onay ? { ...kayit, onay: { zaman: new Date(onay.zaman).toISOString(), maddeler: onay.maddeler.map(([konu, deger]) => ({ konu, deger })), uyari: onay.uyari, not: onay.not || null } } : kayit;
+    const a = e('a', { href: URL.createObjectURL(new Blob([JSON.stringify(veri, null, 1)], { type: 'application/json' })), download: (kayit.elle ? `parsel_elle_${kayit.yer.ada || ''}_${kayit.yer.parsel || ''}.json` : `parsel_${kayit.yer.ada}_${kayit.parsel.map(p => p.no).join('-')}.json`).replace(/[\\/:*?"<>|\s]+/g, '_') });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
@@ -3969,7 +4188,7 @@ const PdfOku = (() => {
       const [x1, y1] = px(k.a), [x2, y2] = px(k.b), L = Math.hypot(x2 - x1, y2 - y1), d = [k.dis[0], -k.dis[1]], aci = Math.atan2(y2 - y1, x2 - x1);
       if (L < 5) continue;
       const yer = (t, m) => [x1 + (x2 - x1) * t + d[0] * m, y1 + (y2 - y1) * t + d[1] * m], olcu = olculer.find(o => o.no === k.no);
-      const t = konu === 'kenar' ? [0.5, 0.35, 0.65, 0.22, 0.78].find(t => (!olcu || Math.abs(t * L - olcu.t * s) > 16) && bosMu([[...yer(t, 15), 10]])) : undefined;
+      const t = konu === 'kenar' || konu === 'kot' ? [0.5, 0.35, 0.65, 0.22, 0.78].find(t => (!olcu || Math.abs(t * L - olcu.t * s) > 16) && bosMu([[...yer(t, 15), 10]])) : undefined;       // Kotlar konusunda da: listedeki kenar numaraları
       if (t !== undefined) {
         const [x, y] = yer(t, 15);
         dolu.push([x, y, 10]);
@@ -3985,11 +4204,25 @@ const PdfOku = (() => {
       if (L > genislik(m, 13) + 8) [12, -12].some(d => [0.5, 0.3, 0.7].some(t => yaz(m, [x1 + (x2 - x1) * t + n[0] * d, y1 + (y2 - y1) * t - n[1] * d], { boy: 13, aci: Math.atan2(y2 - y1, x2 - x1), sinif: 'y-oturum' })));
     }); };
     if (konu === 'oturum' && !cekme) oturumBoyu();
-    if (konu === 'cizim') for (const k of K.kot) {
+    if (konu === 'cizim' || konu === 'kot') for (const k of K.kot) {
       const [x, y] = px(k.yer);
       if (x < 0 || y < 0 || x > W || y > Y) continue;
       c.push(`<circle class="c-kot" cx="${f(x)}" cy="${f(y)}" r="2.2"/>`);
       [[0, -11], [0, 12], [22, 0], [-22, 0]].some(([dx, dy]) => yaz(sayi(k.deger), [x + dx, y + dy], { boy: 12, sinif: 'y-kot' }));
+    }
+    /* Kotlar konusu: haritanın ölçüleri (yol kotu, yol yüzeyi, kot noktası) yerinde; iki yanında ölçü olan kenarın aradeğeri (başı, ortası, sonu) yolun içine */
+    if (konu === 'kot') {
+      for (const b of K.birlesik) (b.yolKotu || []).forEach((y, i) => {
+        if (!y || !y.aradeger) return;
+        const P = b.sinir, a = P[i], q = P[(i + 1) % P.length], N = H.dik(P, i), [x1, y1] = px(a), [x2, y2] = px(q), d = [N[0], -N[1]];
+        for (const [t, v] of [[0.08, y.bas], [0.5, y.orta], [0.92, y.son]]) if (v !== null) [18, 32, 46].some(m => yaz(sayi(v), [x1 + (x2 - x1) * t + d[0] * m, y1 + (y2 - y1) * t + d[1] * m], { boy: 12.5, kalin: true, sinif: 'y-ykot' }));
+      });
+      for (const o of K.kotHarita ? K.kotHarita.nokta : []) {
+        const [x, y] = px(o.yer);
+        if (x < 0 || y < 0 || x > W || y > Y) continue;
+        c.push(`<circle class="c-hkot${o.tur === 'nokta' ? '' : ' yol'}" cx="${f(x)}" cy="${f(y)}" r="2"/>`);
+        [[0, -10], [0, 11], [20, 0], [-20, 0]].some(([dx, dy]) => yaz(sayi(o.deger), [x + dx, y + dy], { boy: 11, sinif: 'y-hkot' }));
+      }
     }
 
     /* Ölçü oku: yazılardan sığan ilki okun üstüne, hiçbiri sığmazsa sonuncusu ucuna yazılır; yer yoksa ok da çizilmez */
@@ -4063,7 +4296,7 @@ const PdfOku = (() => {
     svg.setAttribute('aria-label', `${K.yer.ada} ada ${K.parsel.map(p => p.no).join(', ')} parselin sınırı${!oturum.length ? '' : cekme ? ', bahçe mesafelerinden oturum sınırı' : ', plandaki bloktan oturum sınırı'}, kaldırım, yol ve komşu parseller; kuzey yukarıda`);
     /* Tutamaklar en üstte: gövde taşınır, kenar itilir, köşe çekilir. Bina seçilince tutamaklar görünür */
     const tut = [], sil = [], o0 = document.activeElement, odak = svg.contains(o0) && o0 !== svg ? [o0.dataset.b, o0.dataset.bi, o0.dataset.i] : null;
-    for (const { bi, b, F } of evler) {
+    for (const { bi, b, F } of onay ? [] : evler) {                          // onaylıyken bina kilitli: tutamak yok
       const n = F.length, se = binaSecim && binaSecim.b === bi, etiketi = `Bina, ${sayi(b.bina.alan)} metrekare`;
       tut.push(`<g class="b-tut${se ? ' secili' : ''}"><path class="b-govde" data-b="govde" data-bi="${bi}" data-i="0" tabindex="0" role="button" aria-label="${etiketi}. Sürükle ya da ok tuşlarıyla kaydır" d="${yol([F])}"/>`);
       F.forEach((a, i) => {
@@ -4084,7 +4317,7 @@ const PdfOku = (() => {
       });
       tut.push(...sil.splice(0), '</g>');
     }
-    aciKutu.hidden = !evler.length;
+    aciKutu.hidden = !evler.length || !!onay;
     for (const d of aciKutu.querySelectorAll('[data-aci]')) d.setAttribute('aria-pressed', String((d.dataset.aci === 'dik') === dikAci));
     if (binaDur && DUR_YAZI[binaDur] && sec) {                          // neden durduğu: imlecin ya da seçilenin yanında
       const m = DUR_YAZI[binaDur], w = genislik(m, 12.5, true) + 18, q = binaTut && binaTut.son ? [binaTut.son[0] - svg.getBoundingClientRect().left, binaTut.son[1] - svg.getBoundingClientRect().top - 34] : px(binaSecim.t === 'govde' ? H.ferahYer([sec.F]).q : sec.F[Math.min(binaSecim.i, sec.F.length - 1)]).map((v, e) => v - (e ? 30 : 0));
@@ -4298,7 +4531,7 @@ const PdfOku = (() => {
     oturumYenile();
   }
   function aciSec(dik) {
-    if (dik === dikAci) return;
+    if (onay || dik === dikAci) return;
     dikAci = dik;
     try { localStorage.setItem(DIK_ANAHTAR, dik ? '1' : '0'); } catch { /* yalnız bu sayfa için */ }
     if (dik && kayit && kayit.oturum && kayit.oturum.kaynak === 'bahce') dikYapHepsi();
@@ -4327,7 +4560,7 @@ const PdfOku = (() => {
     try { sessionStorage.setItem(BINA_SAKLI, JSON.stringify(s)); } catch { /* saklanamazsa yenileyince ilk yerine döner */ }
   }
   function binaGeriGetir() {
-    const s = sakli()[binaAnahtari()];
+    const o = onaylar()[binaAnahtari()], s = o && o.bina ? { ikiz: o.ikiz, bina: o.bina } : sakli()[binaAnahtari()];       // onaylanmışsa onaylanan bina
     if (!s || !Array.isArray(s.bina) || !kayit.oturum || kayit.oturum.kaynak !== 'bahce') return;
     if (s.ikiz && s.ikiz.some(x => x !== undefined && x !== null)) { ikizTaraf = s.ikiz; kayit.oturum = Oturum.kur(kayit, ikizTaraf); varsayilanBina(); }
     s.bina.forEach((v, bi) => { const b = bolumu(bi); if (b && v && b.yerler && Bina.sigarMi(v.sinir, b.yerler.map(y => y.p), b.taksAlani)) b.bina = v; });
@@ -4398,7 +4631,7 @@ const PdfOku = (() => {
     if (binaTut && o.pointerId === binaTut.id) return binaBirak(o, t === 'pointercancel');
     if (!parmak.delete(o.pointerId)) return;
     const tik = !parmak.size && bos && t === 'pointerup' && Math.hypot(o.clientX - bos[0], o.clientY - bos[1]) < 3;
-    if (tik && elleHedef) { const i = +elleHedef.dataset.elle; elleHedef = null; basla(); return elleKenar(i); }
+    if (tik && elleHedef) { const i = +elleHedef.dataset.elle; elleHedef = null; basla(); return onay ? undefined : elleKenar(i); }
     if (tik && binaSecim) { binaSecim = binaDur = null; ciz(); }
     basla();
   });
@@ -4467,7 +4700,7 @@ const PdfOku = (() => {
     else if (o.key === 'Enter' || o.key === ' ') { o.preventDefault(); binaSecim = { b: bi, t, i }; ciz(); }
   });
   document.addEventListener('keydown', o => {
-    if (!kayit || o.target.matches('input, select, textarea') || !(o.ctrlKey || o.metaKey) || o.altKey) return;
+    if (!kayit || onay || o.target.matches('input, select, textarea') || !(o.ctrlKey || o.metaKey) || o.altKey) return;
     const k = o.key.toLowerCase();
     if (k === 'z' && !o.shiftKey) { o.preventDefault(); binaGez(binaGecmis, binaGelecek); ciz(); }
     else if (k === 'y' || k === 'z' && o.shiftKey) { o.preventDefault(); binaGez(binaGelecek, binaGecmis); ciz(); }
@@ -4487,6 +4720,7 @@ const PdfOku = (() => {
     $('bilgiAc').setAttribute('aria-expanded', String(ac));
     yerles();
   });
+  $('onayAc').addEventListener('click', onayGit);
   $('cizimAc').addEventListener('click', () => $('dosya').click());
   $('dosya').addEventListener('change', () => { const f = $('dosya').files[0]; $('dosya').value = ''; cizimAc(f); });
   let ustunde = 0;                                    // pencerenin üstüne dosya sürüklenmiş mi
