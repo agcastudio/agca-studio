@@ -1,6 +1,6 @@
 # Parsel şemasının site kopyası (karar 2026-12-18): ../../deneme/parsel/index.html -> static/parsel/index.html
 # Kaynak sitenin dışında geliştirilir; buradaki kopya elle düzenlenmez, bu betikle yeniden üretilir.
-# Sitede yerel sunucu (sunucu.py) yok: çizimden sınır okuma ve plan notu metni kapanır, sayfa arama motorlarına kapalıdır.
+# Sitede yerel sunucu (sunucu.py) yok: çizim yalnız DXF olarak tarayıcıda okunur, plan notu metni gelmez; sayfa arama motorlarına kapalıdır.
 # Her değişiklik kaynakta tam bir kez bulunmalı; bulunmazsa hiçbir şey yazılmaz.
 # Kullanım: python tools/parsel_kopya.py          (yalnız dener)
 #           python tools/parsel_kopya.py --yaz    (static/parsel/index.html'i yazar; sonra commit ve push)
@@ -13,15 +13,8 @@ HEDEF = os.path.join(KOK, 'static', 'parsel', 'index.html')
 DEGISIM = [
     ('<meta name="viewport" content="width=device-width, initial-scale=1">\n',
      '<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex, nofollow, noimageindex, noarchive">\n'),
-    ('<button type="button" class="d" id="cizimAc" title="DWG, DXF ya da PDF; sayfanın üstüne de bırakabilirsin">Çizim aç</button>',
-     '<button type="button" class="d" id="cizimAc" hidden>Çizim aç</button>'),
-    (' Ya da çizimini aç (DWG, DXF, PDF): sınır çizimden alınır, çevresi belediyeden gelir.</p>', '</p>'),
-    ("body.birak::after { content: 'Çizimi bırak: DWG, DXF ya da PDF';", "body.birak::after { content: 'Çizim bu adreste okunmuyor';"),
-    ("    if (location.protocol === 'file:') return durum('Çizim okumak için ekranı sunucu.py ile aç.', true);",
-     "    return durum('Çizim (DWG, DXF, PDF) bu adreste okunmuyor; yalnız stüdyodaki yerel kopyada çalışır.', true);"),
-    ("    if (location.protocol !== 'file:') {\n      try {\n        const r = await fetch('plan-notu?plan='",
-     "    if (false) {\n      try {\n        const r = await fetch('plan-notu?plan='"),
-    ("'Not metnini burada okumak için ekranı sunucu.py ile aç. Belgenin kendisi: '", "'Not metni bu sayfada okunmuyor. Belgenin kendisi: '"),
+    # Sitede yerel sunucu yok: DXF tarayıcıda okunur (sonucu sunucudakiyle aynı), DWG ve PDF okunmaz, plan notu metni gelmez; sayfa yazılarını buna göre kendisi değiştirir
+    ("  const YEREL_SUNUCU = location.protocol !== 'file:';", "  const YEREL_SUNUCU = false;"),
 ]
 
 
