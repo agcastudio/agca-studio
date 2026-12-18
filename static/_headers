@@ -30,3 +30,6 @@
   X-Robots-Tag: noindex, nofollow, noimageindex, noarchive
 /ingilizce/*
   X-Robots-Tag: noindex, nofollow, noimageindex, noarchive
+/parsel/*
+  X-Robots-Tag: noindex, nofollow, noimageindex, noarchive
+  Cache-Control: no-cache
