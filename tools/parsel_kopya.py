@@ -1,7 +1,8 @@
 # Parsel şemasının site kopyası (karar 2026-12-18): ../../deneme/parsel/index.html -> static/parsel/index.html,
 # ../../deneme/parsel/pdfjs/ -> static/parsel/pdfjs/ (Mozilla pdf.js, Apache-2.0; özetleri aşağıda sabit, tutmazsa hiçbir şey yazılmaz).
 # Kaynak sitenin dışında geliştirilir; buradaki kopya elle düzenlenmez, bu betikle yeniden üretilir.
-# Sitede yerel sunucu (sunucu.py) yok: çizim DXF ve PDF olarak tarayıcıda okunur (DWG okunmaz), plan notu metni gelmez; sayfa arama motorlarına kapalıdır.
+# Sitede yerel sunucu (sunucu.py) yok: çizim DXF ve PDF olarak tarayıcıda okunur (DWG okunmaz); plan notu PDF'i sitenin Worker'ından (/api/parsel/plan-notu)
+# gelir, metni tarayıcıda okunur; kayıtlar giriş yapılınca /api/parsel'deki veri tabanında (worker/parsel.js). Sayfa arama motorlarına kapalıdır.
 # Her değişiklik kaynakta tam bir kez bulunmalı; bulunmazsa hiçbir şey yazılmaz.
 # Kullanım: python tools/parsel_kopya.py          (yalnız dener)
 #           python tools/parsel_kopya.py --yaz    (static/parsel/ altını yazar; sonra commit ve push)
@@ -19,7 +20,7 @@ PDFJS = {                                    # pdfjs-dist 6.5.438 (npm), build/ 
 DEGISIM = [
     ('<meta name="viewport" content="width=device-width, initial-scale=1">\n',
      '<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex, nofollow, noimageindex, noarchive">\n'),
-    # Sitede yerel sunucu yok: DXF ve PDF tarayıcıda okunur (sonucu sunucudakiyle aynı), DWG okunmaz, plan notu metni gelmez; sayfa yazılarını buna göre kendisi değiştirir
+    # Sitede yerel sunucu yok: DXF, PDF ve plan notu tarayıcıda okunur (sonucu sunucudakiyle aynı), DWG okunmaz; sayfa yazılarını buna göre kendisi değiştirir
     ("  const YEREL_SUNUCU = location.protocol !== 'file:';", "  const YEREL_SUNUCU = false;"),
 ]
 

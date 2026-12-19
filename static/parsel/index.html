@@ -239,6 +239,19 @@ svg > .c-hedef { fill: none; stroke: transparent; stroke-width: 16; pointer-even
 
 /* aşamalar ve ikinci sayfa */
 .asama { margin-left: auto; display: flex; gap: 2px; }
+.asama[hidden] + .depo-ac { margin-left: auto; }
+.depo-ac { min-height: 34px; padding: 2px 10px; font-size: 13.5px; }
+.depo-ac.uyarili { border-color: #b4651d; color: #8a4b12; }
+dialog.depo { width: min(440px, calc(100vw - 32px)); border: 1px solid var(--cizgi); border-radius: 4px; padding: 18px 20px 16px; color: var(--murekkep); background: #fff; }
+dialog.depo::backdrop { background: rgba(22, 25, 28, .28); }
+dialog.depo h2 { margin: 0 0 8px; font: 600 17px var(--baslik); }
+dialog.depo p { font-size: 14px; line-height: 1.45; margin: 8px 0; }
+.depo-giris { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; margin: 12px 0 6px; }
+.depo-giris input { min-height: 34px; min-width: 0; border: 1px solid #9aa49f; border-radius: 2px; padding: 4px 8px; font: inherit; }
+.depo-giris button { grid-column: 2; justify-self: start; }
+.depo-dugme { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.depo-mesaj { min-height: 1.2em; color: var(--ikincil); }
+.depo-kapat { display: block; margin-left: auto; }
 .asama button { border: 0; border-bottom: 2px solid transparent; background: none; min-height: 34px; padding: 4px 10px; font: 15px var(--baslik); color: var(--ikincil); cursor: pointer; }
 .asama button:hover:not(:disabled) { color: var(--murekkep); border-bottom-color: var(--cizgi); }
 .asama button[aria-current] { color: var(--murekkep); border-bottom-color: var(--ozalit); cursor: default; }
@@ -296,6 +309,7 @@ svg .y-kose { fill: #4c5d7d; }
 .pd-kose.secili .pd-kose-ic, .pd-kose:focus-visible .pd-kose-ic { fill: var(--ozalit); }
 .pd-kose:focus-visible { outline: none; }
 .k-katlar td.k-ozel { color: var(--ozalit); font-weight: 600; }
+.k-gorunus { fill: rgba(31, 74, 143, .06); stroke: var(--ozalit); stroke-width: 1.2; stroke-dasharray: 6 4; }
 .k-cati { fill: #f5f7fb; stroke: var(--ozalit); stroke-width: 2.4; stroke-linejoin: round; }
 .k-korkuluk { fill: #f5f7fb; stroke: var(--ozalit); stroke-width: 1.4; }
 .k-ara-baslik { margin: 18px 0 6px; font: 600 14px var(--baslik); color: var(--murekkep); }
@@ -400,6 +414,7 @@ svg .k-baslik { font: 600 15px var(--baslik); fill: var(--murekkep); }
   <button type="button" class="d" id="cizimAc" title="DWG, DXF ya da PDF; sayfanın üstüne de bırakabilirsin">Çizim aç</button>
   <input type="file" id="dosya" accept=".dwg,.dxf,.pdf" hidden>
   <nav class="asama" id="asama" aria-label="Aşamalar" hidden><button type="button" id="asama1" aria-current="step">1 Parsel</button><button type="button" id="asama2" disabled>2 Kütle ve yol</button></nav>
+  <button type="button" class="d depo-ac" id="depoAc" aria-haspopup="dialog">Kayıtlar</button>
   <p class="durum" id="durum" role="status"></p>
 </header>
 
@@ -436,6 +451,7 @@ svg .k-baslik { font: 600 15px var(--baslik); fill: var(--murekkep); }
   <aside class="bilgi" id="kBilgi" aria-label="Kütle ve yol bilgileri" hidden></aside>
 </main>
 
+<dialog class="depo" id="depo" aria-labelledby="depoBaslik"></dialog>
 <script>
 /* Hesap: belediye geometrisini yerel metreye çevirme, parselleri birleştirme, kenarların baktığı yer. Ağa ve ekrana bağlı değildir.
    Eksenler: x doğu, y kuzey (TUREF / TM30, EPSG 5254), başlangıç parselin yanına alınır; ölçüler metredir. */
@@ -4378,7 +4394,348 @@ const PdfOku = (() => {
     return { durum: 'tamam', tur: 'pdf', birim: null, sayfa: sayfalar };
   }
 
-  return { oku };
+  return { oku, yukle };
+})();
+/* NotOku: belediyenin plan notu PDF'inin metni ve maddeleri, tarayıcıda. Sitede kullanılır; yerel sayfada sunucu.py okur (pdfplumber), sonuç aynı biçimde.
+   Yerel yolu birebir izler:
+   - harflerin kutusu pdfminer 20260107 gibi: yazı durumu (Tc, Tw, Tz, TL, Tf, Ts, Tm, Td, TD, T*, ', "), q/Q yazı durumunu da saklar, " satır atlamaz;
+     harfin eni yazı tipinin eninden, yüksekliği yazı boyundan, alt kenarı yazı tipinin inişinden; Form XObject'in içi yeni yazı durumuyla.
+   - pdfplumber 0.11.10'un extract_text(x_tolerance_ratio=0.15) yolu: harfler dik/yatık öbeklere, üst kenara göre 3 pt toleransla satırlara, satırda soldan
+     sağa; boşluk harfi ya da önceki harfin sonundan 0,15 × boy açıklık kelimeyi böler, geri gelen harf de; kelimeler satırda bir boşlukla, satırlar alt satırla
+     birleşir; bitişik harfler (ﬁ…) açılır.
+   - maddelere ayırma sunucu.py'deki maddeler() ile aynı (Python düzenli ifadeleri buraya eşdeğer yazıldı: büyük/küçük harf duyarsızlığında İ ve ı,
+     \b'nin Unicode harfleri). */
+const NotOku = (() => {
+  'use strict';
+  const BITISIK = { 'ﬀ': 'ff', 'ﬃ': 'ffi', 'ﬄ': 'ffl', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬆ': 'st', 'ﬅ': 'st' };
+  const BIRIM = [1, 0, 0, 1, 0, 0];
+  /* pdfminer utils: mult_matrix(m1, m0), translate_matrix, apply_matrix_pt */
+  const carp = ([a1, b1, c1, d1, e1, f1], [a0, b0, c0, d0, e0, f0]) => [a0 * a1 + c0 * b1, b0 * a1 + d0 * b1, a0 * c1 + c0 * d1, b0 * c1 + d0 * d1, a0 * e1 + c0 * f1 + e0, b0 * e1 + d0 * f1 + f0];
+  const kaydir = ([a, b, c, d, e, f], x, y) => [a, b, c, d, x * a + y * c + e, x * b + y * d + f];
+  const nokta = ([a, b, c, d, e, f], x, y) => [a * x + c * y + e, b * x + d * y + f];
+  /* pdf.js matrisleri Float32Array verir; pdfminer içerikteki ondalığı (double) kullanır: float32'ye aynı yuvarlanan en kısa ondalık geri alınır */
+  const ondalik = v => { if (!Number.isFinite(v) || Math.fround(v) !== v) return v; for (let k = 1; k <= 9; k++) { const s = +v.toPrecision(k); if (Math.fround(s) === v) return s; } return v; };
+  const matris = a => { const m = a.length === 1 && (Array.isArray(a[0]) || ArrayBuffer.isView(a[0])) ? a[0] : a, tip = ArrayBuffer.isView(m); return Array.from(m).slice(0, 6).map(v => tip ? ondalik(v) : +v); };
+  const durum = () => ({ font: null, boy: 0, Tc: 0, Tw: 0, Tz: 100, L: 0, Ts: 0, m: BIRIM, lm: [0, 0] });       // pdfminer PDFTextState; L = -TL
+  const kopya = s => ({ ...s, lm: [...s.lm] });
+
+  /* Sayfanın harfleri, içerik sırasıyla: {text, x0, x1, top, bottom, size, upright} (pdfplumber page.chars) */
+  async function harfler(L, p) {
+    const O = L.OPS, ol = await p.getOperatorList(), [X0, Y0, X1, Y1] = p.view, don = ((p.rotate || 0) % 360 + 360) % 360;
+    const H = don === 90 || don === 270 ? X1 - X0 : Y1 - Y0;
+    let ctm = don === 90 ? [0, -1, 1, 0, -Y0, X1] : don === 180 ? [-1, 0, 0, -1, X1, Y1] : don === 270 ? [0, 1, -1, 0, Y1, -X0] : [1, 0, 0, 1, -X0, -Y0];
+    let ts = durum();
+    const yigin = [], cikti = [], yaziTipi = new Map();
+    const tip = async ad => {
+      if (!yaziTipi.has(ad)) yaziTipi.set(ad, await new Promise(r => { try { p.commonObjs.get(ad, r); } catch { r(null); } }));
+      return yaziTipi.get(ad);
+    };
+    const Td = (tx, ty) => { const [a, b, c, d, e, f] = ts.m; ts.m = [a, b, c, d, tx * a + ty * c + e, tx * b + ty * d + f]; ts.lm = [0, 0]; };
+    const satirAtla = () => { const [a, b, c, d, e, f] = ts.m; ts.m = [a, b, c, d, ts.L * c + e, ts.L * d + f]; ts.lm = [0, 0]; };
+    const yaz = dizi => {                                                    // pdfminer render_string_horizontal
+      const F = ts.font;
+      if (!F || !Array.isArray(dizi)) return;
+      const M = carp(ts.m, ctm), boy = ts.boy, olcek = ts.Tz * 0.01, ara = ts.Tc * olcek, kelimeArasi = ts.Tw * olcek, dx = 0.001 * boy * olcek;
+      const fm = Array.isArray(F.fontMatrix) || ArrayBuffer.isView(F.fontMatrix) ? F.fontMatrix : [0.001, 0, 0, 0.001, 0, 0], inis = Number.isFinite(F.descent) ? F.descent : 0;
+      let [x, y] = ts.lm, araGerek = false;
+      for (const g of dizi) {
+        if (typeof g === 'number') { x -= g * dx; araGerek = true; continue; }
+        if (!g || typeof g !== 'object') continue;
+        if (araGerek) x += ara;
+        const adv = (g.width || 0) * fm[0] * boy * olcek, m = kaydir(M, x, y), d0 = inis * boy + ts.Ts, d1 = d0 + boy;
+        const k = [nokta(m, 0, d0), nokta(m, adv, d0), nokta(m, adv, d1), nokta(m, 0, d1)];
+        const x0 = Math.min(...k.map(q => q[0])), x1 = Math.max(...k.map(q => q[0])), y0 = Math.min(...k.map(q => q[1])), y1 = Math.max(...k.map(q => q[1]));
+        cikti.push({ text: g.unicode || '', x0, x1, top: H - y1, bottom: H - y0, size: F.vertical ? x1 - x0 : y1 - y0, upright: m[0] * m[3] * olcek > 0 && m[1] * m[2] <= 0 });
+        x += adv;
+        if (g.isSpace && kelimeArasi) x += kelimeArasi;
+        araGerek = true;
+      }
+      ts.lm = [x, y];
+    };
+    for (let i = 0; i < ol.fnArray.length; i++) {
+      const fn = ol.fnArray[i], a = ol.argsArray[i];
+      switch (fn) {
+        case O.save: yigin.push([ctm, kopya(ts)]); break;
+        case O.restore: { const s = yigin.pop(); if (s) [ctm, ts] = s; break; }
+        case O.transform: ctm = carp(matris(a), ctm); break;
+        case O.paintFormXObjectBegin: {
+          yigin.push([ctm, kopya(ts)]);
+          const m = a && a[0];
+          if (m && m.length === 6) ctm = carp(matris([m]), ctm);
+          ts = durum();                                                      // pdfminer: formun içi yeni yorumlayıcıyla
+          break;
+        }
+        case O.paintFormXObjectEnd: { const s = yigin.pop(); if (s) [ctm, ts] = s; break; }
+        case O.beginText: ts.m = BIRIM; ts.lm = [0, 0]; break;
+        case O.setCharSpacing: ts.Tc = +a[0] || 0; break;
+        case O.setWordSpacing: ts.Tw = +a[0] || 0; break;
+        case O.setHScale: ts.Tz = +a[0]; break;
+        case O.setLeading: ts.L = -(+a[0] || 0); break;
+        case O.setFont: ts.font = await tip(a[0]); ts.boy = +a[1] || 0; break;
+        case O.setTextRise: ts.Ts = +a[0] || 0; break;
+        case O.moveText: Td(+a[0], +a[1]); break;
+        case O.setLeadingMoveText: Td(+a[0], +a[1]); ts.L = +a[1]; break;
+        case O.setTextMatrix: ts.m = matris(a); ts.lm = [0, 0]; break;
+        case O.nextLine: satirAtla(); break;
+        case O.showText: case O.showSpacedText: yaz(a[0]); break;
+        case O.nextLineShowText: satirAtla(); yaz(a[0]); break;
+        case O.nextLineSetSpacingShowText: ts.Tw = +a[0] || 0; ts.Tc = +a[1] || 0; yaz(a[2]); break;      // pdfminer: " satır atlamaz
+        default: break;
+      }
+    }
+    return cikti;
+  }
+
+  /* pdfplumber cluster_objects: değerler sıralanıp ardışık farkı toleransı aşmayanlar bir küme; preserve_order'da sıra korunur, ardışık aynı kümeler birleşir */
+  function kumele(l, anahtar, tol, sirayiKoru) {
+    const degerler = [...new Set(l.map(anahtar))].sort((a, b) => a - b), no = new Map();
+    let k = -1, son = null;
+    for (const v of degerler) { if (son === null || !(v <= son + tol)) k++; no.set(v, k); son = v; }
+    const cift = l.map(x => [x, no.get(anahtar(x))]);
+    if (!sirayiKoru) cift.sort((a, b) => a[1] - b[1]);                      // kararlı sıralama: Python sorted gibi
+    const gruplar = [];
+    for (const [x, c] of cift) { if (!gruplar.length || gruplar[gruplar.length - 1].c !== c) gruplar.push({ c, l: [] }); gruplar[gruplar.length - 1].l.push(x); }
+    return gruplar.map(g => g.l);
+  }
+  const bosluk = s => /^\s+$/u.test(s);
+  /* pdfplumber extract_text(x_tolerance_ratio=0.15): sayfanın metni */
+  function metin(harf) {
+    if (!harf.length) return '';
+    const kelimeler = [];                                                    // [{top, chars}]
+    for (let i = 0; i < harf.length;) {
+      let j = i;
+      while (j < harf.length && harf[j].upright === harf[i].upright) j++;
+      const grup = harf.slice(i, j), dik = grup[0].upright;
+      i = j;
+      for (const satir of kumele(grup, dik ? h => h.top : h => h.x0, 3, false)) {
+        const sirali = [...satir].sort(dik ? (a, b) => a.x0 - b.x0 : (a, b) => a.top - b.top || a.bottom - b.bottom);
+        let kelime = [];
+        const bitir = yeni => { if (kelime.length) kelimeler.push(kelime); kelime = yeni ? [yeni] : []; };
+        for (const h of sirali) {
+          if (bosluk(h.text)) { bitir(null); continue; }
+          if (h.text === '') { bitir(h); bitir(null); continue; }           // Python: '' in '' (noktalamada bölme listesi boş)
+          if (kelime.length) {
+            const o = kelime[kelime.length - 1], xt = 0.15 * o.size, yt = 3;
+            const yeniMi = dik ? (h.x0 < o.x0 || h.x0 > o.x1 + xt || Math.abs(h.top - o.top) > yt)
+              : (h.top < o.top || h.top > o.bottom + yt || Math.abs(h.x0 - o.x0) > xt);
+            if (yeniMi) { bitir(h); continue; }
+          }
+          kelime.push(h);
+        }
+        bitir(null);
+      }
+    }
+    const k = kelimeler.map(c => ({ top: Math.min(...c.map(h => h.top)), c }));
+    return kumele(k, w => w.top, 3, true).map(satir => satir.map(w => w.c.map(h => BITISIK[h.text] ?? h.text).join('')).join(' ')).join('\n');
+  }
+
+  /* sunucu.py maddeler(): sayfa metinlerini okunma sırasını bozmadan maddelere ayırır: [{sayfa, bolum, baslik, metin}] */
+  const MADDE = /^\d{1,2}(?:\.\d{1,2})*\s?[.\-)](?=\s|[^\d\s])(?!\s*(?:madde|derece|b[öÖ]lge|etap|kat(?![\p{L}\p{N}_])|grup))/iu;
+  const ILAVE = /^\d{1,2}\.\d{1,2}\.\d{4}\s+(?:tasd[iıİI]k|t\.?\s?t)/iu;
+  const ALT = /^(?:[a-zçğıöşüA-ZÇĞİÖŞÜ][).]|[A-ZÇĞİÖŞÜ]\s?-|[-•–])\s*(?=\S)/u;
+  const KONU = /^[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü ,/]{2,40}:(?:\s|$)/u;
+  const KISIM = /^[A-ZÇĞİÖŞÜ]\s?-\s?[^a-zçğıöşü.]{5,45}$/u;
+  const BUYUK = /^[^a-zçğıöşü]*[A-ZÇĞİÖŞÜ]{3}[^a-zçğıöşü]*$/u;
+  function maddeler(sayfalar) {
+    const harf = [...sayfalar.join('')].filter(c => /\p{L}/u.test(c)), karisik = harf.filter(c => /\p{Lowercase}/u.test(c)).length > harf.length / 2;
+    const cikan = [];
+    let bolum = '', son = null;
+    const yeni = (sayfa, satir, tur) => { son = { sayfa, bolum, satir: [satir], tur }; cikan.push(son); };
+    sayfalar.forEach((s, i) => {
+      const n = i + 1, satirlar = s.split(/\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]/).map(x => x.trim()).filter(Boolean);       // Python str.splitlines()
+      if (satirlar.length && satirlar[satirlar.length - 1] === String(n)) satirlar.pop();
+      for (const x of satirlar) {
+        const onceki = son ? son.satir[son.satir.length - 1] : '';
+        const bitti = !onceki || '.:;”"’)'.includes(onceki[onceki.length - 1]) || son.tur === 'baslik';
+        if (bitti && x[0] !== '(' && !MADDE.test(x) && !ILAVE.test(x) && (KISIM.test(x) || karisik && [...x].length <= 70 && BUYUK.test(x))) {
+          bolum = x.replace(/:+$/, '');
+          if (son && son.tur === 'baslik') son.satir.push(x);
+          else yeni(n, x, 'baslik');
+        } else if (ILAVE.test(x) && bitti) yeni(n, x, 'ilave');
+        else if (MADDE.test(x)) {
+          if (son && son.tur === 'ilave' && son.satir.length === 1) { son.satir.push(x); son.tur = 'madde'; }
+          else yeni(n, x, 'madde');
+        } else if (KONU.test(x) && bitti && karisik) yeni(n, x, 'konu');
+        else if (!son) yeni(n, x, 'giris');
+        else if (son.tur === 'baslik') yeni(n, x, 'giris');
+        else if (ALT.test(x) && bitti || son.satir.length === 1 && son.tur === 'ilave') son.satir.push(x);
+        else if (onceki.endsWith('-')) son.satir[son.satir.length - 1] = onceki + x;
+        else son.satir[son.satir.length - 1] = onceki + ' ' + x;
+      }
+    });
+    return cikan.map(m => ({ sayfa: m.sayfa, bolum: m.tur === 'baslik' ? '' : m.bolum, baslik: m.tur === 'baslik', metin: m.satir.join('\n') }));
+  }
+
+  /* PDF baytları → {durum: 'var' | 'resim', sayfa, sayfalar, madde}. yukle: pdf.js'i yükleyen işlev */
+  async function oku(veri, yukle) {
+    const L = await yukle(), gorev = L.getDocument({ data: veri instanceof Uint8Array ? veri : new Uint8Array(veri), isEvalSupported: false, disableFontFace: true, verbosity: 0 });
+    try {
+      const d = await gorev.promise;
+      const sayfalar = [];
+      for (let n = 1; n <= d.numPages; n++) { const p = await d.getPage(n); sayfalar.push(metin(await harfler(L, p))); p.cleanup(); }
+      return { durum: sayfalar.some(s => s.trim()) ? 'var' : 'resim', sayfa: d.numPages, sayfalar, madde: maddeler(sayfalar) };
+    } finally { gorev.destroy(); }
+  }
+
+  return { oku, metin, maddeler, harfler };
+})();
+/* Depo: parsel şemasının kayıtları (mimar onayı ve onaylanan bina, kat girdisi ve çatı, 90° / Serbest ayarı). Kayıtlar tarayıcıda (localStorage) durur;
+   giriş yapılınca sitenin veri tabanıyla (agca.studio/api/parsel: SQLite destekli Durable Object) eşitlenir. Her kayıt {tur, anahtar, govde, zaman};
+   zamanı yeni olan kazanır, govde null silinmiş demektir. Sitedeki sayfa aynı kökenden, stüdyodaki yerel sayfa (127.0.0.1:8745) CORS ile aynı veri
+   tabanına bağlanır; bir tarayıcıda ilk girişte oradaki kayıtlar veri tabanına taşınır. Şifre tarayıcıda PBKDF2 ile anahtara çevrilir, sunucuya şifre
+   gitmez; ilk giriş şifreyi belirler. Yerelde tutulan sınır (en son 50 onay, 50 kat girdisi) yalnız bu tarayıcının sınırıdır, veri tabanından silmez. */
+const Depo = (() => {
+  'use strict';
+  const HARITA = { onay: 'parsel-onay', kat: 'parsel-kat' };         // anahtar → kayıt haritası tutan türler (localStorage adı)
+  const AYAR = { dik: 'parsel-dik' };                                 // 'ayar' türünün tek değerli kayıtları
+  const OTURUM = 'parsel-oturum', DURUM = 'parsel-depo', TUZ = 'agca.studio/parsel/v1';
+  let api = '', jeton = null, durum = { rev: 0, kirli: {} }, zamanlayici = null, suren = null, ilk = null, izliyor = false;
+  const dinleyen = new Set(), son = { zaman: null, hata: null, calisiyor: false };
+  const oku = (k, v) => { try { const x = JSON.parse(localStorage.getItem(k)); return x === null || x === undefined ? v : x; } catch { return v; } };
+  const yaz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+  const nesne = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const harita = tur => { const s = oku(HARITA[tur], {}); return nesne(s) ? s : {}; };
+  const durumYaz = () => yaz(DURUM, durum);
+  const haber = degisen => { for (const f of dinleyen) try { f(degisen); } catch (h) { console.error(h); } };
+
+  function kur(adres) {
+    api = adres;
+    const o = oku(OTURUM, null);
+    jeton = o && typeof o.jeton === 'string' ? o.jeton : null;
+    const d = oku(DURUM, null);
+    durum = d && Number.isFinite(d.rev) && nesne(d.kirli) ? d : { rev: 0, kirli: {} };
+    ilk = jeton ? esitle() : Promise.resolve();
+    if (jeton) izle();
+  }
+  /* Girişliyken sayfaya dönünce ve iki dakikada bir eşitlenir (başka cihazdaki değişiklikler gelsin) */
+  function izle() {
+    if (izliyor) return;
+    izliyor = true;
+    addEventListener('focus', () => esitle());
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') esitle(); });
+    setInterval(() => { if (document.visibilityState === 'visible') esitle(); }, 120000);
+  }
+  /* Sayfa ilk açılışta kayıtları okumadan önce bekler (en çok sure ms) */
+  const ilkHazir = (sure = 3000) => Promise.race([ilk || Promise.resolve(), new Promise(r => setTimeout(r, sure))]);
+
+  async function istek(yol, govde) {
+    const h = { Accept: 'application/json' };
+    if (jeton) h.Authorization = 'Bearer ' + jeton;
+    if (govde !== undefined) h['Content-Type'] = 'application/json';
+    const r = await fetch(api + yol, { method: govde === undefined ? 'GET' : 'POST', headers: h, body: govde === undefined ? undefined : JSON.stringify(govde), cache: 'no-store' });
+    let j = null;
+    try { j = await r.json(); } catch { /* yanıt JSON değil */ }
+    if (!r.ok) { const e = new Error(j && j.mesaj || `Sunucu ${r.status} döndürdü.`); e.durum = r.status; throw e; }
+    return j;
+  }
+  function govdesi(tur, anahtar) {
+    if (HARITA[tur]) { const v = harita(tur)[anahtar]; return v === undefined ? null : v; }
+    if (tur === 'ayar' && AYAR[anahtar]) { try { const v = localStorage.getItem(AYAR[anahtar]); return v === null ? null : { deger: v }; } catch { return null; } }
+    return null;
+  }
+  /* Sunucudan gelenler: yereldeki değişiklik daha yeniyse dokunulmaz (sonra gönderilir) */
+  function birlestir(kayitlar) {
+    const degisen = [];
+    const haritalar = {};
+    for (const k of kayitlar || []) {
+      const ad = k.tur + '/' + k.anahtar, yerel = durum.kirli[ad];
+      if (yerel && yerel > k.zaman) continue;
+      if (yerel) delete durum.kirli[ad];
+      if (HARITA[k.tur]) {
+        const s = haritalar[k.tur] || (haritalar[k.tur] = harita(k.tur)), once = JSON.stringify(s[k.anahtar] ?? null);
+        if (k.govde === null) delete s[k.anahtar]; else s[k.anahtar] = k.govde;
+        if (once !== JSON.stringify(k.govde)) degisen.push({ tur: k.tur, anahtar: k.anahtar });
+      } else if (k.tur === 'ayar' && AYAR[k.anahtar]) {
+        try {
+          const once = localStorage.getItem(AYAR[k.anahtar]);
+          if (k.govde === null) localStorage.removeItem(AYAR[k.anahtar]); else localStorage.setItem(AYAR[k.anahtar], String(k.govde.deger));
+          if (once !== (k.govde === null ? null : String(k.govde.deger))) degisen.push({ tur: k.tur, anahtar: k.anahtar });
+        } catch { /* saklanamadı */ }
+      }
+    }
+    for (const [tur, s] of Object.entries(haritalar)) yaz(HARITA[tur], s);
+    return degisen;
+  }
+  /* Değişenleri gönderir, başkalarının değiştirdiklerini alır; aynı anda bir kez */
+  function esitle() {
+    if (!jeton || !api) return Promise.resolve();
+    if (suren) return suren;
+    son.calisiyor = true; haber([]);
+    suren = (async () => {
+      const giden = Object.entries(durum.kirli).map(([ad, zaman]) => { const i = ad.indexOf('/'), tur = ad.slice(0, i), anahtar = ad.slice(i + 1); return { tur, anahtar, govde: govdesi(tur, anahtar), zaman }; });
+      try {
+        let degisen = [], reddedilen = false;
+        for (let i = 0; i === 0 || i < giden.length; i += 500) {
+          const parca = giden.slice(i, i + 500);
+          const r = parca.length ? await istek('/kayit', { rev: durum.rev, kayitlar: parca }) : await istek('/kayit?rev=' + durum.rev);
+          for (const g of parca) if (durum.kirli[g.tur + '/' + g.anahtar] === g.zaman) delete durum.kirli[g.tur + '/' + g.anahtar];
+          degisen = degisen.concat(birlestir(r.kayitlar));
+          durum.rev = Math.max(durum.rev, Number(r.rev) || 0);
+          if (r.reddedilen && r.reddedilen.length) reddedilen = true;
+          durumYaz();
+        }
+        if (reddedilen) degisen = degisen.concat(birlestir((await istek('/kayit?rev=0')).kayitlar));       // veri tabanındaki daha yeni olanlar (saati geri cihaz) buraya gelsin
+        son.zaman = Date.now(); son.hata = null;
+        if (degisen.length) haber(degisen);
+      } catch (h) {
+        son.hata = h.durum === 401 ? 'giris' : h.message || 'bağlantı yok';
+        if (h.durum === 401) { jeton = null; try { localStorage.removeItem(OTURUM); } catch { /* yok */ } }
+      } finally {
+        son.calisiyor = false; suren = null; haber([]);
+      }
+    })();
+    return suren;
+  }
+  const zamanla = () => { clearTimeout(zamanlayici); zamanlayici = setTimeout(() => esitle(), 800); };
+
+  /* Sayfa kayıt yazınca: harita bütün olarak yazılır; değişen anahtarlar (ve açıkça silinenler) veri tabanına gider. yerel: yalnız bu tarayıcıda */
+  function haritaYaz(tur, yeni, { sil = [], yerel = false } = {}) {
+    const eski = jeton && !yerel ? harita(tur) : null;
+    if (!yaz(HARITA[tur], yeni)) return false;
+    if (!eski) return true;
+    const t = Date.now();
+    for (const [a, v] of Object.entries(yeni)) if (JSON.stringify(eski[a]) !== JSON.stringify(v)) durum.kirli[tur + '/' + a] = t;
+    for (const a of sil) if (!(a in yeni)) durum.kirli[tur + '/' + a] = t;
+    durumYaz(); zamanla();
+    return true;
+  }
+  function ayarYaz(ad, deger) {
+    try { localStorage.setItem(AYAR[ad], String(deger)); } catch { return false; }
+    if (jeton) { durum.kirli['ayar/' + ad] = Date.now(); durumYaz(); zamanla(); }
+    return true;
+  }
+
+  async function anahtarYap(sifre) {
+    const k = new TextEncoder(), taban = await crypto.subtle.importKey('raw', k.encode(String(sifre).normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+    const bit = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: k.encode(TUZ), iterations: 120000 }, taban, 256);
+    return Array.from(new Uint8Array(bit), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  const sifreVar = async () => !!(await istek('/durum')).sifreVar;
+  /* Giriş: ilk girişte şifre belirlenir. Bu tarayıcıdaki bütün kayıtlar kendi zamanlarıyla gönderilir (veri tabanındaki daha yeniyse o kalır) */
+  async function giris(sifre, cihaz) {
+    const anahtar = await anahtarYap(sifre);
+    const r = await istek('/giris', { anahtar, cihaz });
+    jeton = r.jeton;
+    yaz(OTURUM, { jeton, zaman: Date.now() });
+    durum = { rev: 0, kirli: {} };
+    let tasinan = 0;
+    for (const tur of Object.keys(HARITA)) for (const [a, v] of Object.entries(harita(tur))) { durum.kirli[tur + '/' + a] = nesne(v) && Number.isFinite(v.zaman) && v.zaman > 0 ? v.zaman : 1; tasinan++; }
+    for (const ad of Object.keys(AYAR)) if (govdesi('ayar', ad)) durum.kirli['ayar/' + ad] = 1;
+    durumYaz();
+    izle();
+    await esitle();
+    return { ilk: !!r.ilk, tasinan, hata: son.hata };
+  }
+  async function cikis() {
+    try { if (jeton) await istek('/cikis', {}); } catch { /* yine de çıkılır */ }
+    jeton = null; durum = { rev: 0, kirli: {} };
+    try { localStorage.removeItem(OTURUM); } catch { /* yok */ }
+    durumYaz(); haber([]);
+  }
+  const bilgi = () => ({ girisli: !!jeton, api, son: { ...son }, bekleyen: Object.keys(durum.kirli).length });
+  const dinle = f => { dinleyen.add(f); return () => dinleyen.delete(f); };
+
+  return { kur, ilkHazir, haritaYaz, ayarYaz, esitle, giris, cikis, sifreVar, bilgi, dinle, HARITA };
 })();
 /* Ekran: sorgu formu, şematik çizim ve kapalı duran bilgi paneli */
 (() => {
@@ -4394,6 +4751,12 @@ const PdfOku = (() => {
   let onay = null, onayDustu = null, onayNotu = '', onayAnahtar = null;      // mimar onayı: bu parselinki; düştüyse eskisi; yazılan not
   const YEREL_SUNUCU = false;  // sunucu.py ile açıldı mı; sitedeki kopyada false: DXF ve PDF tarayıcıda okunur (PDF yanındaki pdfjs/ ile), DWG okunmaz, plan notu metni gelmez
   const DOSYADAN = location.protocol === 'file:';      // dosyadan açılan sayfa: sunucu yok, pdf.js de yüklenemez; yalnız DXF okunur
+  /* Kayıtların veri tabanı (Depo): sitede aynı kökenden, yerel sayfada sitenin API'si (CORS). Denemede localStorage 'parsel-api' başka adres verir */
+  const PARSEL_API = (() => {
+    try { const a = localStorage.getItem('parsel-api'); if (a && /^https?:\/\/\S+$/.test(a)) return a.replace(/\/+$/, ''); } catch { /* yok */ }
+    return !YEREL_SUNUCU && !DOSYADAN ? new URL('/api/parsel', location.href).href : 'https://agca.studio/api/parsel';
+  })();
+  Depo.kur(PARSEL_API);
 
   /* ---------- Yazım ---------- */
 
@@ -4443,7 +4806,7 @@ const PdfOku = (() => {
 
   /* Sayfa adresindeki #mahalle=…&ada=…&parsel=… doğrudan açılır; yenileyince aynı parsel gelir */
   function adrestenOku() {
-    if (location.hash === '#elle') { if (!elle) elleGeriGetir(); return; }
+    if (location.hash === '#elle') { if (!elle) Depo.ilkHazir().then(() => { if (!elle) elleGeriGetir(); }); return; }
     const p = new URLSearchParams(location.hash.slice(1)), buyuk = s => (s || '').toLocaleUpperCase('tr'), m = mahalleler.find(m => buyuk(m.ad) === buyuk(p.get('mahalle')));
     if (!p.get('ada') || !p.get('parsel')) return;
     $('mahalle').value = m ? m.id : '';
@@ -4507,6 +4870,8 @@ const PdfOku = (() => {
         }
       }
       cizimSakla();
+      await Depo.ilkHazir();                                                 // veri tabanındaki onaylar ve kat girdileri önce gelsin
+      if (sira !== benim) return;
       ikizTaraf = [];
       kayit = Kayit.kur({ mahalle: mahalle.ad, ada, kayit: b.kayit, ham, zaman: Date.now(), cizim: cizim && cizim.es });
       history.replaceState(acilista2 ? history.state : null, '', '#' + new URLSearchParams({ mahalle: mahalle.ad, ada, parsel: kayit.parsel.map(p => p.no).join(',') }));       // yenilenen ikinci sayfa, onay duruyorsa oraya döner
@@ -5179,12 +5544,80 @@ const PdfOku = (() => {
      Onaylıyken bina, 90° / Serbest ve elle girilen değerler kilitlidir. Kayıt sonradan değişirse (belediye verisi, çizim) onay düşer */
   const ONAY_SAKLI = 'parsel-onay';
   const onaylar = () => { try { const s = JSON.parse(localStorage.getItem(ONAY_SAKLI)); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; } };
-  function onayYaz(anahtar, v) {
+  function onayYaz(anahtar, v, yerel = false) {                          // yerel: düşen onay yalnız bu tarayıcıdan kalkar (veri tabanında başka cihaz da düşürür)
     const s = onaylar();
     if (v) s[anahtar] = v; else delete s[anahtar];
-    for (const a of Object.keys(s).sort((x, y) => s[y].zaman - s[x].zaman).slice(50)) delete s[a];
-    try { localStorage.setItem(ONAY_SAKLI, JSON.stringify(s)); } catch { /* saklanamazsa yalnız bu açılışta geçerli */ }
+    for (const a of Object.keys(s).sort((x, y) => s[y].zaman - s[x].zaman).slice(200)) delete s[a];
+    Depo.haritaYaz('onay', s, { sil: v ? [] : [anahtar], yerel });     // saklanamazsa yalnız bu açılışta geçerli
   }
+  /* ---------- Kayıtlar: veri tabanı ----------
+     Üstteki düğme kayıtların nerede durduğunu söyler; pencerede giriş (ilk giriş şifreyi belirler), eşitleme ve çıkış. Başka cihazdan gelen kayıt açık parseli
+     değiştirirse yenilemesi söylenir */
+  const saatYaz = z => new Date(z).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  const cihazAdi = () => { const u = navigator.userAgent; return `${YEREL_SUNUCU ? 'yerel sayfa' : 'site'} · ${/Windows/.test(u) ? 'Windows' : /iPhone|iPad/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : 'tarayıcı'}`; };
+  let depoMesaj = '', depoSifreVar = null;
+  function depoDugmesi() {
+    const b = Depo.bilgi(), d = $('depoAc');
+    d.textContent = !b.girisli ? 'Kayıtlar: bu tarayıcıda' : b.son.calisiyor ? 'Kayıtlar: eşitleniyor' : b.son.hata ? 'Kayıtlar: bağlantı yok' : 'Kayıtlar: veri tabanında';
+    d.classList.toggle('uyarili', !!(b.girisli && b.son.hata));
+    if ($('depo').open && !$('depo').contains(document.activeElement && document.activeElement.tagName === 'INPUT' ? document.activeElement : null)) depoYaz();
+  }
+  function depoYaz() {
+    const p = $('depo'), b = Depo.bilgi(), ic = [e('h2', { id: 'depoBaslik' }, 'Kayıtlar')];
+    if (!b.girisli) {
+      ic.push(e('p', null, 'Mimar onayları, kat girdileri, çatı ve 90° ayarı şimdi yalnız bu tarayıcıda. Giriş yapınca stüdyonun veri tabanına (agca.studio) taşınır; sitede ve stüdyodaki yerel kopyada aynı kayıtlar görünür.'));
+      const f = e('form', { class: 'depo-giris', novalidate: '' },
+        e('label', { for: 'depoSifre' }, 'Şifre'), e('input', { id: 'depoSifre', type: 'password', autocomplete: depoSifreVar === false ? 'new-password' : 'current-password' }),
+        e('button', { class: 'd ana', id: 'depoGir' }, depoSifreVar === false ? 'Şifreyi belirle ve gir' : 'Giriş yap'));
+      f.addEventListener('submit', o => { o.preventDefault(); depoGiris(); });
+      ic.push(f);
+      if (depoSifreVar === false) ic.push(e('p', { class: 'aciklama' }, 'Veri tabanının henüz şifresi yok: yazdığın şifre stüdyonun şifresi olur (en az 8 harf). Bir yere not et.'));
+    } else {
+      ic.push(e('p', null, `Kayıtlar veri tabanında (agca.studio)${b.son.zaman ? `, son eşitleme ${saatYaz(b.son.zaman)}` : ''}.${b.bekleyen ? ` Gönderilmeyi bekleyen ${b.bekleyen} değişiklik var.` : ''}`));
+      if (b.son.hata && b.son.hata !== 'giris') ic.push(dikkat(`Veri tabanına ulaşılamadı (${b.son.hata}). Değişiklikler bu tarayıcıda duruyor, bağlantı gelince gönderilir.`));
+      ic.push(e('div', { class: 'depo-dugme' },
+        e('button', { type: 'button', class: 'd', onclick: () => Depo.esitle() }, 'Şimdi eşitle'),
+        e('button', { type: 'button', class: 'd', onclick: async () => { await Depo.cikis(); depoMesaj = 'Çıkış yapıldı; kayıtlar bu tarayıcıda da duruyor.'; depoYaz(); depoDugmesi(); } }, 'Çıkış yap')));
+    }
+    ic.push(e('p', { class: 'depo-mesaj', role: 'status' }, depoMesaj));
+    ic.push(e('button', { type: 'button', class: 'd depo-kapat', onclick: () => p.close() }, 'Kapat'));
+    p.replaceChildren(...ic);
+  }
+  async function depoAc() {
+    depoMesaj = '';
+    depoYaz();
+    $('depo').showModal();
+    if (!Depo.bilgi().girisli && depoSifreVar === null) {
+      try { depoSifreVar = await Depo.sifreVar(); } catch { depoMesaj = 'Veri tabanına ulaşılamadı.'; }
+      depoYaz();
+    }
+    const x = $('depoSifre');
+    if (x) x.focus();
+  }
+  async function depoGiris() {
+    const x = $('depoSifre'), s = x ? x.value : '';
+    if (!s) { depoMesaj = 'Şifreyi yaz.'; depoYaz(); return; }
+    if (depoSifreVar === false && [...s].length < 8) { depoMesaj = 'Şifre en az 8 harf olsun.'; depoYaz(); return; }
+    $('depoGir').disabled = true;
+    try {
+      const r = await Depo.giris(s, cihazAdi());
+      depoSifreVar = true;
+      depoMesaj = `${r.ilk ? 'Şifre belirlendi, giriş yapıldı.' : 'Giriş yapıldı.'}${r.tasinan ? ` Bu tarayıcıdaki ${r.tasinan} kayıt veri tabanına gönderildi.` : ''}${r.hata ? ` Eşitleme tamamlanamadı: ${r.hata}.` : ''}`;
+    } catch (h) {
+      depoMesaj = h.durum === 401 ? 'Şifre yanlış.' : h.durum === 429 ? h.message : 'Veri tabanına ulaşılamadı.';
+    }
+    depoYaz(); depoDugmesi();
+  }
+  $('depoAc').addEventListener('click', depoAc);
+  $('depoAc').hidden = DOSYADAN;
+  Depo.dinle(degisen => {
+    depoDugmesi();
+    if (!kayit || !degisen.some(d => d.tur !== 'ayar' && d.anahtar === binaAnahtari())) return;
+    durum('Veri tabanında bu parselin başka bir kaydı var. ');
+    $('durum').append(e('button', { type: 'button', class: 'd', onclick: () => location.reload() }, 'Yenile'));
+  });
+  depoDugmesi();
+
   /* Onaylanan hâlin izi: sınır, plan değerleri, oturum ve bina, elle değerler, kotlar */
   function parmakIzi() {
     const K = kayit, r = v => typeof v === 'number' ? Math.round(v * 100) / 100 : v ?? null, q = h => h.map(p => p.map(r)), k = K.plan.karar[0] || {}, o = K.oturum;
@@ -5201,7 +5634,7 @@ const PdfOku = (() => {
     if (a !== onayAnahtar) { onayAnahtar = a; onayNotu = ''; onayDustu = null; }
     onay = null;
     if (!s) return;
-    if (s.iz === parmakIzi()) { onay = s; onayDustu = null; } else { onayDustu = s; onayYaz(a, null); }
+    if (s.iz === parmakIzi()) { onay = s; onayDustu = null; } else { onayDustu = s; onayYaz(a, null, true); }
   }
   const acikUyarilar = () => [...$('bilgi').querySelectorAll('details:not([data-konu="onay"]) .dikkat')].map(d => d.textContent.trim()).filter(Boolean);
   /* Onaya sunulanlar, nereden geldikleriyle */
@@ -5316,6 +5749,16 @@ const PdfOku = (() => {
     ['Tescil ve koruma', /tescil|eski e?ser|koruma (?:bölge )?kurul|k\.\s?(?:t\.\s?)?v\.\s?(?:t\.\s?v\.\s?)?k/u],
   ];
   let notSira = 0;
+  /* Sitede plan notu: PDF sitenin Worker'ından (belediyenin dosyası, değiştirilmeden), metni ve maddeleri tarayıcıda (NotOku; yerel sunucunun pdfplumber
+     sonucuyla aynı, 15 not dosyasında denendi). Yanıt yerel sunucununkiyle aynı biçimde */
+  async function siteNotu(ad) {
+    const r = await fetch(PARSEL_API + '/plan-notu?ad=' + encodeURIComponent(ad));
+    if (r.status === 404) return { durum: 'yok' };
+    if (!r.ok || !(r.headers.get('content-type') || '').includes('pdf')) return null;
+    const d = r.headers.get('last-modified'), t = d ? new Date(d) : null, n = await NotOku.oku(await r.arrayBuffer(), PdfOku.yukle);
+    return { durum: n.durum, adres: r.headers.get('x-plan-adres') || PLAN_DOSYA + encodeURIComponent(ad) + '.pdf', sayfa: n.sayfa,
+      degisme: t && !Number.isNaN(t.getTime()) ? t.toISOString().replace(/\.\d{3}Z$/, '+00:00') : null, madde: n.madde };
+  }
 
   async function notlar(plan) {
     const benim = ++notSira, kucuk = s => s.toLocaleLowerCase('tr');
@@ -5329,9 +5772,9 @@ const PdfOku = (() => {
         const r = await fetch('plan-notu?plan=' + encodeURIComponent(plan.ad));
         if ((r.headers.get('content-type') || '').includes('json')) y = await r.json();
       } catch { /* yerel sunucu kapalı */ }
-    }
+    } else if (!DOSYADAN) y = await siteNotu(plan.ad).catch(h => { console.error(h); return null; });
     if (benim !== notSira) return;
-    if (!y) return soz('PDF', location.protocol === 'file:' ? 'Not metnini burada okumak için ekranı sunucu.py ile aç. Belgenin kendisi: ' : 'Not metni bu sayfada okunmuyor. Belgenin kendisi: ', pdf, '.');
+    if (!y) return soz('PDF', DOSYADAN ? 'Not metnini burada okumak için ekranı sunucu.py ile ya da sitede aç. Belgenin kendisi: ' : YEREL_SUNUCU ? 'Not metni okunamadı: yerel sunucu yanıt vermedi. Belgenin kendisi: ' : 'Not dosyası şu an okunamadı. Belgenin kendisi: ', pdf, '.');
     if (y.durum === 'yok') return yaz('yok', dikkat('Belediye bu planın not dosyasını yayımlamamış.'));
     if (y.durum === 'resim') return soz('PDF', 'Not dosyası taranmış resim, metni okunamıyor. Belgenin kendisi: ', bag(y.adres, 'plan notu PDF'), '.');
     if (y.durum !== 'var') return soz('okunamadı', 'Not dosyası şu an okunamadı. Belgenin kendisi: ', pdf, '.');
@@ -5836,7 +6279,7 @@ const PdfOku = (() => {
   function aciSec(dik) {
     if (onay || dik === dikAci) return;
     dikAci = dik;
-    try { localStorage.setItem(DIK_ANAHTAR, dik ? '1' : '0'); } catch { /* yalnız bu sayfa için */ }
+    Depo.ayarYaz('dik', dik ? '1' : '0');                                    // saklanamazsa yalnız bu sayfa için
     if (dik && kayit && kayit.oturum && kayit.oturum.kaynak === 'bahce') dikYapHepsi();
     else if (kayit) oturumYenile();
   }
@@ -6020,7 +6463,7 @@ const PdfOku = (() => {
   let sayfa = 1, acilista2 = !!(history.state && history.state.sayfa === 'kutle');      // yenilenen sayfa ikinci sayfadaydıysa, onay duruyorsa oraya döner
   let kM = null, kS = null, kGl = null, kAcik = 'katlar', kKaldirim = null, kDoku = null;  // kM: Arazi.model, kS: sahne, kKaldirim: elle verilen kaldırım yüksekliği, kDoku: kayıt değişmedikçe aynı doku
   let kGirdi = null, kGorunum = '3b', kKomsuGoster = true;                                   // kKomsuGoster: 3B'de komşu kütleleri                                                         // kGirdi: bu parselin kat girdisi; kGorunum: '3b' | 'kesit' | 'plan'
-  const kKesitAyar = { tur: 'A', yer: 0.5 };                                                  // A: kot alınan yola dik, B: ona koşut; yer: binanın içinde 0–1
+  const kKesitAyar = { tur: 'A', yer: 0.5 };                                                  // A: kot alınan yola dik, B: ona koşut; yer 0–1: 0,5 binanın ortası, sol yarısı yol tarafına, sağ yarısı arkaya
   const kBak = { a: -0.6, e: 0.6, s: 1, x: 0, y: 0, oto: true };                           // a: yöne dönüş, e: yukarıdan bakış açısı (radyan), s: piksel/m, x y: kaydırma (piksel)
   const KR = { duvar: [0.85, 0.89, 0.95, 1], cati: [0.94, 0.96, 0.99, 1], alt: [0.63, 0.67, 0.73, 1], kenar: [0.12, 0.29, 0.56, 1], sifir: [0.65, 0.23, 0.13, 1], kat: [0.47, 0.57, 0.74, 1], taban: [0.28, 0.32, 0.34, 1], parsel: [0.09, 0.1, 0.11, 1], bodrum: [0.75, 0.78, 0.83, 1], toprak: [0.80, 0.76, 0.68, 1], beyaz: [1, 1, 1, 1],
     kDuvar: [0.93, 0.93, 0.91, 1], kCati: [0.98, 0.98, 0.97, 1], kKenar: [0.47, 0.5, 0.52, 1], kKat: [0.72, 0.74, 0.75, 1] };      // k…: komşular, maketteki gibi açık renk
@@ -6087,8 +6530,8 @@ const PdfOku = (() => {
     const s = katKayitlari();
     s[kGirdi.anahtar] = { sifir: kGirdi.sifir, subasman: kGirdi.subasman, bodrum: kGirdi.bodrum, kat: kGirdi.kat, taban: kGirdi.taban || {}, tabanIz: tabanIzi(), cati: kGirdi.cati, zaman: Date.now() };
     kGirdi.tabanDustu = false;
-    for (const a of Object.keys(s).sort((x, y) => (s[y].zaman || 0) - (s[x].zaman || 0)).slice(50)) delete s[a];
-    try { localStorage.setItem(KAT_SAKLI, JSON.stringify(s)); } catch { /* saklanamazsa yalnız bu açılışta geçerli */ }
+    for (const a of Object.keys(s).sort((x, y) => (s[y].zaman || 0) - (s[x].zaman || 0)).slice(200)) delete s[a];
+    Depo.haritaYaz('kat', s);                                                // saklanamazsa yalnız bu açılışta geçerli
     kGirdi.kayitli = true;
   }
 
@@ -6891,20 +7334,22 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
     const u = H.birim(e2.a, e2.b), n = e2.n, F = m ? m.taban[0] : K.birlesik[0].tam;
     const s = F.map(q => H.ic(H.fark(q, e2.a), u)), d = F.map(q => -H.ic(H.fark(q, e2.a), n)), sP = P.map(q => H.ic(H.fark(q, e2.a), u)), dP = P.map(q => -H.ic(H.fark(q, e2.a), n));
     const kenar = m && K.birlesik[m.bi].kenar[e2.i], eksen = kenar ? kenar.bakis.filter(x => x.yol && x.yol.eksen).map(x => x.yol.eksen) : [];
-    const yolEn = Math.max(8, eksen.length ? 2 * Math.max(...eksen) + 2 : 12), ara = (a, b, t) => b > a ? a + t * (b - a) : (a + b) / 2;
+    const yolEn = Math.max(8, eksen.length ? 2 * Math.max(...eksen) + 2 : 12);
+    const kay = (lo, orta, hi, x) => x <= 0.5 ? lo + (orta - lo) * x / 0.5 : orta + (hi - orta) * (x - 0.5) / 0.5;      // kaydırıcı: 0,5 binanın ortası
     /* Komşular varsa kesit iki yanında ilk komşuyu içine alacak kadar uzar (Cevre.kesitUcu); yoksa yolun karşısına ve parselin 4 m arkasına kadar */
     const Cv = kS && kS.cevre, kom = Cv && Cv.Z ? Cv.komsu.kutle : [], halka = K.birlesik.map(b => b.tam);
     if (kKesitAyar.tur === 'A') {
-      const t = ara(Math.min(...s) + 0.3, Math.max(...s) - 0.3, kKesitAyar.yer), Q = H.kay(e2.a, u, t), geri = [-n[0], -n[1]], dMax = Math.max(...dP);
+      const t = kay(Math.min(...sP) - 4, (Math.min(...s) + Math.max(...s)) / 2, Math.max(...sP) + 4, kKesitAyar.yer), Q = H.kay(e2.a, u, t), geri = [-n[0], -n[1]], dMax = Math.max(...dP);      // parselin iki ucunu 4 m geçer (köşede yan yol)
       const cik = halka.flatMap(h => Arazi.icAraliklar(Q, H.kay(Q, geri, dMax + 4), h)).map(x => x[1]), arkaUc = cik.length ? Math.max(...cik) : dMax;      // parselin bu doğrultuda bittiği yer
       const on = Cevre.kesitUcu(Q, n, 0, yolEn, kom, Cv && Cv.E), arka = Cevre.kesitUcu(Q, geri, arkaUc, dMax + 4, kom, Cv && Cv.E);
       return { ad: 'A', a: H.kay(Q, n, on), b: H.kay(Q, geri, arka), yol: y, e: e2, t, yolBas: on - yolEn };
     }
-    const dd = ara(Math.min(...d) + 0.3, Math.max(...d) - 0.3, kKesitAyar.yer), O = H.kay(e2.a, n, -dd), sMin = Math.min(...sP), sMax = Math.max(...sP);
+    const yolEkseni = -(eksen.length ? Math.max(...eksen) : yolEn / 2);                  // B-B: yolun ekseninden parselin arkasına
+    const dd = kay(yolEkseni, (Math.min(...d) + Math.max(...d)) / 2, Math.max(...dP) - 0.3, kKesitAyar.yer), O = H.kay(e2.a, n, -dd), sMin = Math.min(...sP), sMax = Math.max(...sP);
     const ic = halka.flatMap(h => Arazi.icAraliklar(H.kay(O, u, sMin - 1), H.kay(O, u, sMax + 1), h));                 // parselin bu doğru üstündeki iki ucu
     const p0 = ic.length ? sMin - 1 + Math.min(...ic.map(x => x[0])) : sMin, p1 = ic.length ? sMin - 1 + Math.max(...ic.map(x => x[1])) : sMax;
     const s1 = p1 + Cevre.kesitUcu(H.kay(O, u, p1), u, 0, sMax + 4 - p1, kom, Cv && Cv.E), s0 = p0 - Cevre.kesitUcu(H.kay(O, u, p0), [-u[0], -u[1]], 0, p0 - sMin + 4, kom, Cv && Cv.E);
-    return { ad: 'B', a: H.kay(O, u, s0), b: H.kay(O, u, s1), yol: y, e: e2, s0, onde: [sMin - 4 - s0, sMax + 4 - s0] };      // onde: öndeki kaldırımın çizildiği aralık (parselin önü)
+    return { ad: 'B', a: H.kay(O, u, s0), b: H.kay(O, u, s1), yol: y, e: e2, s0, onde: dd > 0.3 ? [sMin - 4 - s0, sMax + 4 - s0] : null, yolda: dd < 0 };      // onde: öndeki kaldırımın çizildiği aralık (parselin önü); çizgi parselin önündeyse yok
   }
 
   function kesitCiz() {
@@ -6914,6 +7359,12 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
     const kut = M.kutle.filter(m => m.z0 !== null && m.dizi && m.dizi.kat.length), Cv = kS && kS.cevre, Zc = Cv && Cv.Z;
     const ks = Kat.kesit(D.a, D.b, { zemin: M.zemin, cevre: Zc ? Zc.at : null, parsel: K.birlesik.map(b => b.tam) });
     const kom = Zc ? Cv.komsu.kutle.map(k => ({ k, ara: Arazi.icAraliklar(D.a, D.b, k.taban) })).filter(x => x.ara.length) : [];      // kesilen komşular
+    if (Zc && Zc.olcu && Zc.olcu.length) {                                // ölçüye OLCULU'dan yakın yerde görünümün arazisi de ölçülü sayılır (3B'deki gibi; yolda çizgi)
+      const R = Cevre.OLCULU, kova = new Map(), an = (i, j) => i + ',' + j;
+      for (const q of Zc.olcu) { const k = an(Math.floor(q[0] / R), Math.floor(q[1] / R)); if (!kova.has(k)) kova.set(k, []); kova.get(k).push(q); }
+      const yakin = q => { const i = Math.floor(q[0] / R), j = Math.floor(q[1] / R); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of kova.get(an(i + a, j + b)) || []) if (H.uzak(o, q) < R) return true; return false; };
+      for (const p of ks.zemin) if (p.z === null && p.zc !== null && yakin(H.kay(D.a, ks.u, p.t))) p.z = p.zc;
+    }
     if (Zc) for (let i = 0; i < ks.zemin.length;) {                      // ölçülen zeminin 1 m'den kısa parçası (ağın ucu kesite değmiş) tahminin içinde kalır
       if (ks.zemin[i].z === null) { i++; continue; }
       let j = i;
@@ -6923,11 +7374,12 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
     }
     const bina = kut.map(m => ({ m, mi: M.kutle.indexOf(m), kat: m.dizi.kat.map((k, j) => Arazi.icAraliklar(D.a, D.b, m.katTaban[j])) }))       // her katın kendi tabanından aralıkları; ara: en alttaki kat
       .map(x => ({ ...x, ara: x.kat[0] || [], tum: x.kat.flat() })).filter(x => x.tum.length);
+    const gorunus = bina.length ? [] : kut.map(m => { const l = m.katTaban.flat().map(q => H.ic(H.fark(q, D.a), ks.u)); return { m, t0: Math.min(...l), t1: Math.max(...l) }; }).filter(g => g.t1 > 0 && g.t0 < ks.L);      // kesit binayı kesmiyorsa bina görünüş olarak
     const kald = kut[0] ? kut[0].sifir.kaldirim : kKaldirim ?? Arazi.KALDIRIM;
     const tOn = D.ad === 'A' && ks.parsel.length ? ks.parsel[0][0] : null, yolZ = D.ad === 'A' && D.e.profil ? D.e.profil.at(D.t) : null;
-    const onde = D.ad === 'B' && D.e.profil ? ks.zemin.filter(p => p.t >= D.onde[0] - 1e-6 && p.t <= D.onde[1] + 1e-6).map(p => ({ t: p.t, z: D.e.profil.at(D.s0 + p.t) })).filter(p => p.z !== null) : [];
+    const onde = D.ad === 'B' && D.onde && D.e.profil ? ks.zemin.filter(p => p.t >= D.onde[0] - 1e-6 && p.t <= D.onde[1] + 1e-6).map(p => ({ t: p.t, z: D.e.profil.at(D.s0 + p.t) })).filter(p => p.z !== null) : [];
     const zl = [...ks.zemin.filter(p => p.z !== null).map(p => p.z), ...ks.zemin.filter(p => p.z === null && p.zc !== null).map(p => p.zc), ...kom.map(x => x.k.zt),
-      ...bina.flatMap(({ m }) => [m.zAlt, m.zSacak + catiSonucu(m).mahya, m.z0, Y && Y.kaynak !== 'kat' ? m.z0 + Y.H : m.zSacak]), ...(yolZ !== null ? [yolZ + kald] : []), ...onde.map(p => p.z + kald)];
+      ...bina.flatMap(({ m }) => [m.zAlt, m.zSacak + catiSonucu(m).mahya, m.z0, Y && Y.kaynak !== 'kat' ? m.z0 + Y.H : m.zSacak]), ...gorunus.flatMap(({ m }) => [m.z0, m.zSacak + catiSonucu(m).mahya]), ...(yolZ !== null ? [yolZ + kald] : []), ...onde.map(p => p.z + kald)];
     kKesitSvg.setAttribute('viewBox', `0 0 ${W} ${Yh}`);
     if (!zl.length) { kKesitSvg.innerHTML = `<text class="y-soluk" x="${W / 2}" y="${Yh / 2}" font-size="14">Kesit için kot yok: ne zeminde ölçü ne binanın ±0,00'ı var.</text>`; return; }
     const dar = W < 640, alcak = Yh < 460;                                   // telefonda ya da panel açıkken: boşluklar küçülür, anahtar plan ve alt başlık çıkar
@@ -6942,6 +7394,8 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
       return true;
     };
     c.push('<defs><pattern id="kTemel" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" class="k-tarama"/></pattern></defs>');
+    /* kesmediği bina: arkada görünüş, kesikli (±0,00'dan saçağa); önündeki kesilen komşu ve toprak onu örter */
+    for (const { m, t0, t1 } of gorunus) c.push(`<rect class="k-gorunus" x="${f(X(Math.max(0, t0)))}" y="${f(Z(m.zSacak))}" width="${f((Math.min(ks.L, t1) - Math.max(0, t0)) * s)}" height="${f((m.zSacak - m.z0) * s)}"/>`);
     /* komşular (planlarından, yaklaşık): kat çizgileriyle; toprağın altında kalan kısmını toprak örter */
     for (const { k, ara } of kom) for (const [t0, t1] of ara) {
       c.push(`<rect class="k-komsu" x="${f(X(t0))}" y="${f(Z(k.zt))}" width="${f((t1 - t0) * s)}" height="${f((k.zt - Math.max(k.zb, zmin)) * s)}"/>`);
@@ -7061,7 +7515,12 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
     const ys = alcak ? Yh - 58 : Yh - 20;                                    // ölçek, alttaki kesit düğmelerinin üstünde
     yazi.push(`<path class="k-olcu" d="M${W - 30 - f(o5)} ${ys}h${f(o5)}M${W - 30 - f(o5)} ${ys - 4}v8M${W - 30} ${ys - 4}v8"/><text font-size="11.5" x="${W - 26}" y="${ys}" style="text-anchor:start">5 m</text>`);
     if (!dar) yazi.push(anahtarPlan(D, W - 152, 56, 140, kom.map(x => x.k)));
-    if (!bina.length) yaz(kut.length ? 'Kesit binayı kesmiyor.' : 'Kat yok ya da ±0,00 yok: Katlar\'da gir.', W / 2, ust - 6, { boy: 13, sinif: 'y-soluk' });
+    for (const { m, t0, t1 } of gorunus) {
+      c.push(`<path class="k-sifir-k" d="M${f(X(0))} ${f(Z(m.z0))}H${f(X(ks.L))}"/>`);
+      yaz(`±0,00 = ${sayi(m.z0)}`, X(0) + 2, Z(m.z0) - 9, { boy: 13, sinif: 'y-sifir', bas: 'start' });
+      yaz(`bina, görünüş · saçak ${Kat.isaretli(m.dizi.sacak)} (${sayi(m.zSacak)})`, X((Math.max(0, t0) + Math.min(ks.L, t1)) / 2), Z(m.zSacak) - 10, { boy: 11.5, sinif: 'y-sacak' });
+    }
+    if (!bina.length) yaz(kut.length ? `Kesit binayı kesmiyor${D.yolda ? ': çizgi yolda' : ''}; bina arkada görünüş olarak kesikli.` : 'Kat yok ya da ±0,00 yok: Katlar\'da gir.', W / 2, ust + 18, { boy: 13, sinif: 'y-soluk' });
     /* Tutamaklar: katın iki yanındaki yüz (o katın cephesi kesite dik kayar) ve döşeme (normal katta üstteki, bodrumda alttaki: kat yüksekliği) */
     const tut = [];
     for (const x of bina) x.m.dizi.kat.forEach((k, j) => {

@@ -2,6 +2,8 @@
 // /api/takip: /duzentakip/ sayfalarının çevrimiçi kaydı. Üç hesap (E: erkek, K: kadin/Selen, S: sevinc/Sevinç), her birinin
 // kendi şifresi var. Günlük kayıtlar ve ayarlar hesaba özel; tarifler, haftalık plan ve değişiklik kaydı ortak.
 // Veriler SQLite destekli tek Durable Object içinde tutulur; üçüncü taraf servis yok.
+import { parselIstegi, ParselStore } from './parsel.js';
+export { ParselStore };                                         // /api/parsel: parsel şemasının plan notu aracısı ve kayıtları (worker/parsel.js)
 const API_PREFIX = '/api/takip';
 const COLS = {
   logs: /^[EKS]_\d{4}-\d{2}-\d{2}$/,
@@ -24,6 +26,7 @@ export default {
       const stub = env.TAKIP.get(env.TAKIP.idFromName('ev'));
       return stub.fetch(request);
     }
+    if (url.pathname === '/api/parsel' || url.pathname.startsWith('/api/parsel/')) return parselIstegi(request, env);
     // Takip sayfaları Worker üzerinden, önbelleksiz: uç önbellek yeni dağıtımdan sonra eski sayfayı sunabiliyordu (9 Kas 2026).
     if (url.pathname.startsWith('/duzentakip/')) {
       const res = await env.ASSETS.fetch(request);

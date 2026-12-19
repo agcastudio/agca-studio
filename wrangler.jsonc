@@ -1,7 +1,8 @@
 {
   // Cloudflare Workers: statik site (Hugo çıktısı public/ klasöründen sunulur) + worker/index.js
   // Cloudflare panelinde: Build command = hugo --gc --minify · Deploy command = npx wrangler deploy · HUGO_VERSION = 0.166.0
-  // worker/index.js yalnız /api/takip/* isteklerini karşılar (duzentakip sayfalarının çevrimiçi kaydı);
+  // worker/index.js /api/takip/* isteklerini (duzentakip sayfalarının çevrimiçi kaydı) ve worker/parsel.js /api/parsel/* isteklerini
+  // (parsel şemasının plan notu aracısı ve kayıtları) karşılar;
   // diğer her istek olduğu gibi statik varlıklara gider (env.ASSETS).
   "name": "agca-studio",
   "main": "worker/index.js",
@@ -20,7 +21,8 @@
   // Takip verisi: SQLite destekli tek Durable Object (ev hesabı). Panelde ayrıca kaynak açmak gerekmez;
   // sınıf ilk dağıtımda migrations ile oluşur.
   "durable_objects": {
-    "bindings": [{ "name": "TAKIP", "class_name": "TakipStore" }]
+    "bindings": [{ "name": "TAKIP", "class_name": "TakipStore" }, { "name": "PARSEL", "class_name": "ParselStore" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TakipStore"] }]
+  // v2: parsel şemasının kayıtları (SQLite destekli tek Durable Object, ParselStore)
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TakipStore"] }, { "tag": "v2", "new_sqlite_classes": ["ParselStore"] }]
 }
