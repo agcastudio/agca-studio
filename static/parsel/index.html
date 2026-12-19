@@ -300,6 +300,7 @@ svg .y-kose { fill: #4c5d7d; }
 .pd-temel { fill: none; stroke: #6d7c93; stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
 .pd-iz { fill: none; stroke: #8b8f97; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .pd-cikma { fill: none; stroke: #c25a14; stroke-width: 1.3; stroke-dasharray: 6 3; vector-effect: non-scaling-stroke; }
+.pd-serit { fill: rgba(194, 90, 20, 0.22); stroke: #c25a14; stroke-width: 0.8; vector-effect: non-scaling-stroke; }
 .p-temel { fill: none; stroke: #6d7c93; stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
 .pd-govde { fill: rgba(31, 74, 143, .2); stroke: var(--ozalit); stroke-width: 1.8; vector-effect: non-scaling-stroke; cursor: move; }
 .pd-govde:focus-visible { fill: rgba(31, 74, 143, .32); outline: none; }
@@ -1347,6 +1348,7 @@ const Kat = (() => {
   'use strict';
   const H = Hesap;
   const SUBASMAN = 1.2;          // md. 4/cccc, 14/1
+  const YOL_CIKMA = 0.2;         // bitişik nizamda yol tarafında parsel sınırından çıkma (m), altı en az 2,40 m olan yerde (kullanıcının kuralı)
   const IC = 2.6;                // md. 30/5: iskân edilen katların iç yüksekliği (ıslak hacim dışı)
   const BODRUM_IC = 2.2;         // md. 30/7-8: iskân edilmeyen bodrum, otopark
   const GOMULU = 1;              // md. 18/1: iskân edilen bodrumda oturma ve yatak odasının açığa çıkan duvarı en çok 1,00 m gömülü
@@ -1467,8 +1469,10 @@ const Kat = (() => {
 
   /* Çıkma (md. 45): katın tabanının, ölçüldüğü izin (cikmaIzi; bodrumda oturum sınırı) dışına taşan yeri.
      sinir: halkalar; parsel: parselin sınırı; yol: parselin yola bakan kenarları [[a, b]]; yer(q): o noktada zemin kotu ya da null; zAlt: katın döşemesi (mutlak).
+     pay: bu kadar derin olmayan parça sayılmaz (düzenleyici kat kenarını sınırdan birkaç santim dışarıda bırakabilir).
+     yasak: cikmaYasak sonucu; verilirse parçada bahceye: yan ve arka bahçede parsel sınırına en yakın (m, 3'ten az) ya da null.
      Sonuç: {tasan: m², parca: [{alan, derin: izden en uzak, cepheye dik (m), yolda: yol cephesinde mi, parsele: yola bakmayan parsel sınırına en yakın (m), alti: çıkma altının zeminden yüksekliği (m) ya da null}]} */
-  function cikma(F, sinir, { parsel = null, yol = [], yer = null, zAlt = null } = {}) {
+  function cikma(F, sinir, { parsel = null, yol = [], yer = null, zAlt = null, pay = 0, yasak = null } = {}) {
     const d = sinir && sinir.length ? H.disarida(F, sinir.map(h => [h])) : null, sonuc = { tasan: 0, parca: [] };
     if (!d) return sonuc;
     const halka = sinir.map(h => H.imzali(h) > 0 ? h : [...h].reverse());
@@ -1476,23 +1480,95 @@ const Kat = (() => {
     for (const h of d.parca) {
       const alan = H.alan(h);
       if (alan < 0.01) continue;
-      const nok = Arazi.kenarNoktalari(h, 0.25), derin = Math.max(...nok.map(q => Math.min(...halka.map(s => cepheden(q, s))))), c = H.ferahYer([h]), q0 = c ? c.q : h[0];
+      const nok = Arazi.kenarNoktalari(h, 0.25), derin = Math.max(...nok.map(q => Math.min(...halka.map(s => cepheden(q, s)))));
+      if (derin <= pay) continue;
+      const c = H.ferahYer([h]), q0 = c ? c.q : h[0];
       const en = kenarlar.length ? kenarlar.reduce((x, e) => { const m = H.parcada(q0, e[0], e[1])[1]; return m < x.m ? { m, e } : x; }, { m: Infinity, e: null }) : null;
       const yan = kenarlar.filter(e => !yolMu(e)), parsele = yan.length ? Math.min(...nok.map(q => Math.min(...yan.map(e => H.parcada(q, e[0], e[1])[1])))) : null;
       const z = yer && zAlt !== null ? nok.map(yer).filter(v => v !== null) : [];
-      sonuc.parca.push({ alan, derin, yolda: !!(en && en.e && yolMu(en.e)), parsele, alti: z.length ? zAlt - Math.max(...z) : null });
+      const bahce = yasak ? nok.filter(yasak.yasak) : [];                     // yan ve arka bahçede parsel sınırına 3 m'den yakın noktalar (cikmaYasak)
+      sonuc.parca.push({ alan, derin, yolda: !!(en && en.e && yolMu(en.e)), parsele, alti: z.length ? zAlt - Math.max(...z) : null, ...(yasak ? { bahceye: bahce.length ? Math.min(...bahce.map(yasak.uzaklik)) : null } : {}) });
       sonuc.tasan += alan;
     }
     return sonuc;
+  }
+
+  /* Bitişik nizamda yol tarafına çıkma (kullanıcı: "bitişik nizamda parsel sınırından 20 cm çıkmaya izin ver. 2.40 yüksekliği yakalayan yerler 20 cm çıkma yapabilir"):
+     parselin yapılaşacak kısmının (plan adasına giren; yola terk varsa adanın yol sınırı) yola bakan kenarlarının dışında en kadar şerit, yalnız katın döşemesinin
+     altında zeminden en az alt kadar kalan yerde (kenar boyunca adım adım, parçanın dört köşesindeki en yüksek zeminden). Köşe parselde iki yol cephesinin köşesi kapanır.
+     L: yapılaşacak kısım (halkalar); P: parsel; yol: parselin yola bakan kenarları [[a, b]]; zAlt: katın döşemesi (mutlak) ya da null; yer(q): zemin kotu ya da null.
+     uzat: kenarın ucunda şerit bu kadar uzar (sınıra değen kat kenarı milimetreyle takılmasın). Sonuç: {serit: [halka], kenar: [{a, b, boy, uygun, bilinmiyor}]}:
+     uygun, 2,40 m'yi bulan; bilinmiyor, zemini ya da döşemesi bilinmeyen uzunluk (m) */
+  /* Parsel kenarı yola mı bakıyor (yol: yola bakan kenarlar [[a, b]]); halkanın her kenarı için: kenara koşut en yakın parsel kenarı yola bakıyorsa o da yola bakar */
+  const yolKenari = yol => ([a, b]) => yol.some(([c, e]) => H.uzak(a, c) + H.uzak(b, e) < 0.05 || H.uzak(a, e) + H.uzak(b, c) < 0.05);
+  function yolaBakar(h, P, yol) {
+    const pk = P.map((a, i) => [a, P[(i + 1) % P.length]]), yolMu = yolKenari(yol), n = h.length;
+    return h.map((a, i) => {
+      const b = h[(i + 1) % n], u = H.birim(a, b), c = H.kay(a, H.fark(b, a), 0.5);
+      let yakin = null, d = Infinity;
+      for (const e of pk) { const v = H.birim(e[0], e[1]); if (Math.abs(u[0] * v[0] + u[1] * v[1]) < 0.95) continue; const m = H.parcada(c, e[0], e[1])[1]; if (m < d) { d = m; yakin = e; } }
+      return !!yakin && yolMu(yakin);
+    });
+  }
+
+  function yolSeridi(L, P, yol, zAlt, yer, { en = YOL_CIKMA, alt = 2.4, adim = 0.25, uzat = 0 } = {}) {
+    const serit = [], kenar = [];
+    for (const h0 of L) {
+      const h = H.imzali(h0) > 0 ? h0 : [...h0].reverse(), n = h.length, yolda = yolaBakar(h, P, yol);
+      h.forEach((a, i) => {
+        const b = h[(i + 1) % n], boy = H.uzak(a, b);
+        if (!yolda[i] || boy < 0.05) return;
+        const u = H.birim(a, b), o = [u[1], -u[0]], k = Math.max(1, Math.ceil(boy / adim)), iyi = [];
+        let uygun = 0, bilinmiyor = 0;
+        for (let s = 0; s < k; s++) {
+          const q = [H.kay(a, u, boy * s / k), H.kay(a, u, boy * (s + 1) / k)], z = [...q, ...q.map(p => H.kay(p, o, en))].map(p => (yer ? yer(p) : null) ?? null);
+          const bilinir = zAlt !== null && z.every(v => v !== null), tamam = bilinir && zAlt - Math.max(...z) >= alt - 1e-6;
+          if (!bilinir) bilinmiyor += boy / k; else if (tamam) uygun += boy / k;
+          iyi.push(tamam);
+        }
+        for (let s = 0; s < k;) {                                         // ardışık uygun parçalar tek dikdörtgen; ucu yola bakan komşu kenara değiyorsa köşeyi kapatacak kadar uzar
+          if (!iyi[s]) { s++; continue; }
+          let e2 = s;
+          while (e2 + 1 < k && iyi[e2 + 1]) e2++;
+          const t0 = boy * s / k - (s === 0 ? (yolda[(i - 1 + n) % n] ? Math.max(en, uzat) : uzat) : 0), t1 = boy * (e2 + 1) / k + (e2 === k - 1 ? (yolda[(i + 1) % n] ? Math.max(en, uzat) : uzat) : 0), p0 = H.kay(a, u, t0), p1 = H.kay(a, u, t1);
+          serit.push([p0, p1, H.kay(p1, o, en), H.kay(p0, o, en)]);
+          s = e2 + 1;
+        }
+        kenar.push({ a, b, boy, uygun, bilinmiyor });
+      });
+    }
+    return { serit, kenar };
+  }
+
+  /* Yan ve arka bahçede çıkma parsel sınırlarına 3,00 m'den fazla yaklaşamaz (İstanbul İmar Yön. md. 45/1-a-2, b-2; kullanıcı: "çıkma ucundan parsel sınırına 3m
+     geçemez"); yol cephesinde parselin içinde kalır, 3 m aranmaz (md. 45/1-a-1). Yasak yer: yola bakmayan parsel kenarlarına mesafe'den yakın, yapı yaklaşma sınırının
+     (C) içi ve yol cephesinin önü (ön bahçe) dışında kalan yer; bitişik nizamda ön çıkma yan sınıra kadar gider, arka bahçedeki çıkma yan sınırlardan da 3 m uzak durur.
+     C: yapı yaklaşma sınırı (halkalar; bina da katılabilir); P: parsel; yol: yola bakan parsel kenarları. Sonuç: {serit, on: halkalar, yasak(q), uzaklik(q): yola bakmayan
+     parsel kenarına en yakın} */
+  function cikmaYasak(C, P, yol, { mesafe = 3, uzak = 60 } = {}) {
+    const ccw = h => H.imzali(h) > 0 ? h : [...h].reverse(), Pc = ccw(P), yolMu = yolKenari(yol), serit = [], on = [], yan = [];
+    Pc.forEach((a, i) => {
+      const b = Pc[(i + 1) % Pc.length];
+      if (H.uzak(a, b) < 1e-6 || yolMu([a, b])) return;
+      const u = H.birim(a, b), n = [-u[1], u[0]], a0 = H.kay(a, u, -mesafe), b0 = H.kay(b, u, mesafe);      // içe doğru (saatin tersinde sol), uçlarından mesafe kadar uzar
+      serit.push([a0, b0, H.kay(b0, n, mesafe), H.kay(a0, n, mesafe)]);
+      yan.push([a, b]);
+    });
+    for (const h0 of C) {
+      const h = ccw(h0), yolda = yolaBakar(h, Pc, yol);
+      h.forEach((a, i) => { if (!yolda[i]) return; const b = h[(i + 1) % h.length], u = H.birim(a, b), o = [u[1], -u[0]]; on.push([a, b, H.kay(b, o, uzak), H.kay(a, o, uzak)]); });
+    }
+    const icte = (q, l) => l.some(h => H.icinde(q, h));
+    return { serit, on, yasak: q => icte(q, serit) && !icte(q, C) && !icte(q, on), uzaklik: q => yan.length ? Math.min(...yan.map(([a, b]) => H.parcada(q, a, b)[1])) : Infinity };
   }
 
   /* Çıkmanın ölçüldüğü iz (md. 45; kullanıcı: "çıkma nereden başlıyorsa alt katın izinden en fazla 1,5 m"). Çıkma zemin katta ya da normal katta başlar
      (yol eğimine, altının zeminden yüksekliğine göre): bodrum dışında, altındaki izden taşan ilk kat çıkmanın başladığı kattır; o kat ve üstündekiler,
      başladığı katın altındaki izden ölçülür (her kat kendi altındakinden değil). Zemin katın altındaki iz binanın oturumudur (F0; bodrum yerin altındadır).
      kat: Kat.dizi'nin katları (aşağıdan yukarı); T: katların tabanı. Sonuç: {bas: çıkmanın başladığı katın sırası ya da -1, iz: [halka ya da null (bodrum)],
-     izKat: [izin katının sırası; -1 binanın oturumu; null bodrum]}. Bir katın izi yalnız altındaki katlara bağlıdır */
-  function cikmaIzi(kat, T, F0) {
-    const iz = kat.map(() => null), izKat = kat.map(() => null), tasar = (F, R) => H.disarida(F, [[R]]).parca.some(h => H.alan(h) >= 0.01);
+     izKat: [izin katının sırası; -1 binanın oturumu; null bodrum]}. Bir katın izi yalnız altındaki katlara bağlıdır. pay: bu kadar derin taşma sayılmaz (cikma gibi) */
+  function cikmaIzi(kat, T, F0, { pay = 0 } = {}) {
+    const iz = kat.map(() => null), izKat = kat.map(() => null), tasar = (F, R) => cikma(F, [R], { pay }).tasan >= 0.01;
     let bas = -1;
     kat.forEach((k, j) => {
       if (k.tur === 'bodrum') return;
@@ -1504,7 +1580,7 @@ const Kat = (() => {
     return { bas, iz, izKat };
   }
 
-  return { enCok, katSayisi, varsayilan, dizi, gomulu, kesit, tabanlar, cikma, cepheden, cikmaIzi, SUBASMAN, IC, BODRUM_IC, GOMULU, CIKMA: 1.5, CIKMA_PARSEL: 3, CIKMA_ALTI: 2.4, isaretli };
+  return { enCok, katSayisi, varsayilan, dizi, gomulu, kesit, tabanlar, cikma, cepheden, cikmaIzi, yolSeridi, cikmaYasak, SUBASMAN, IC, BODRUM_IC, GOMULU, CIKMA: 1.5, CIKMA_PARSEL: 3, CIKMA_ALTI: 2.4, YOL_CIKMA, isaretli };
 })();
 /* Servis: Üsküdar Belediyesi'nin herkese açık harita servisinden okuma. Belediyenin imar durumu sayfası da bu adresleri kullanır.
    Yalnız okur; giriş ya da anahtar gerekmez. */
@@ -6791,23 +6867,55 @@ const Depo = (() => {
       m.zZemin = m.z0 === null ? null : m.z0 + kGirdi.subasman;
       m.zSacak = m.z0 === null || m.dizi.sacak === null ? null : m.z0 + m.dizi.sacak;
       m.katTaban = Kat.tabanlar(l, m.taban[0], (kGirdi.taban || {})[i]);
-      const sinir = katSiniri(m), B = kayit.birlesik[m.bi] || kayit.birlesik[0], ci = Kat.cikmaIzi(l, m.katTaban, m.taban[0]);
+      const sinir = katSiniri(m), B = kayit.birlesik[m.bi] || kayit.birlesik[0], ci = Kat.cikmaIzi(l, m.katTaban, m.taban[0], { pay: KAT_PAYI + 0.005 });
       Object.assign(m, { cikmaBas: ci.bas, cikmaIz: ci.iz, cikmaIzKat: ci.izKat });
       m.cikma = l.map((k, j) => {                                         // bodrumda oturum sınırının dışı (yalnız söylenir); üstte çıkmanın başladığı kat ve yukarısı, izinden
         if (k.tur === 'bodrum' ? m.katTaban[j] === m.taban[0] : ci.bas < 0 || j < ci.bas) return null;
-        let tahmin = false;
-        const yer = q => {                                                  // ölçülen zemin; ölçü yoksa çevre arazisi (tahmin)
-          const z = kM.zemin ? kM.zemin.z(q) : null;
-          if (z !== null && z !== undefined) return z;
-          const at = cevreAt(), v = at ? at(q) : null;
-          if (v === null || v === undefined) return null;
-          tahmin = true; return v;
-        };
-        const c = Kat.cikma(m.katTaban[j], k.tur === 'bodrum' ? sinir : [ci.iz[j]], { parsel: B.sinir, yol: yolKenarlari(B), yer, zAlt: m.z0 === null ? null : m.z0 + k.doseme });
-        c.tahmin = tahmin;
+        const zy = zeminYeri(), c = Kat.cikma(m.katTaban[j], k.tur === 'bodrum' ? sinir : [ci.iz[j]], { parsel: B.sinir, yol: yolKenarlari(B), yer: zy.yer, zAlt: m.z0 === null ? null : m.z0 + k.doseme, pay: KAT_PAYI + 0.005, yasak: k.tur === 'bodrum' ? null : cikmaYasakKat(m) });
+        c.tahmin = zy.tahmin;
+        return c;
+      });
+      const PY = parselYeri(m);                                             // bodrum dışında parselin (yapılaşacak kısmının) dışına taşan yer; bitişik nizamda yol tarafında 0,20 m olabilir
+      m.tasma = l.map((k, j) => {
+        if (k.tur === 'bodrum' || !H.disarida(m.katTaban[j], PY.map(h => [h])).parca.some(h => H.alan(h) >= 0.01)) return null;
+        const zy = zeminYeri(), c = Kat.cikma(m.katTaban[j], PY, { parsel: B.sinir, yol: yolKenarlari(B), yer: zy.yer, zAlt: m.z0 === null ? null : m.z0 + k.doseme, pay: KAT_PAYI + 0.005 });
+        c.tahmin = zy.tahmin;
         return c;
       });
     });
+  }
+  /* Zemin kotu: ölçülen; ölçü yoksa çevre arazisi (tahmin) */
+  function zeminYeri() {
+    const d = { tahmin: false };
+    d.yer = q => {
+      const z = kM.zemin ? kM.zemin.z(q) : null;
+      if (z !== null && z !== undefined) return z;
+      const at = cevreAt(), v = at ? at(q) : null;
+      if (v === null || v === undefined) return null;
+      d.tahmin = true; return v;
+    };
+    return d;
+  }
+  const bitisikMi = () => Cevre.duzenTuru(kayit.plan.karar[0] && kayit.plan.karar[0].duzen) === 'bitisik';
+  /* Parselin yapılaşacak kısmı: plan adasına giren yeri (yoksa parselin tamamı), saatin tersine */
+  const yerBellek = new WeakMap();
+  function parselYeri(m) {
+    const B = kayit.birlesik[m.bi] || kayit.birlesik[0], ada = kayit.cevre.planAda, b = yerBellek.get(B);
+    if (b && b.ada === ada) return b.l;
+    const r = H.ortak(B.tam, ada.filter(h => h.length)), l0 = r ? r.parca.filter(h => H.imzali(h) > 2).map(tersYon) : [], l = l0.length ? l0 : [tersYon(B.tam)];
+    yerBellek.set(B, { ada, l });
+    return l;
+  }
+  /* Bitişik nizamda bodrum dışındaki katın yol tarafındaki 0,20 m şeridi (Kat.yolSeridi, altı 2,40 m olan yerde); başka nizamda ya da bodrumda null */
+  const seritBellek = new WeakMap();
+  function katSeridi(m, j) {
+    const k = m.dizi.kat[j];
+    if (!k || k.tur === 'bodrum' || !bitisikMi()) return null;
+    const B = kayit.birlesik[m.bi] || kayit.birlesik[0], zAlt = m.z0 === null ? null : m.z0 + k.doseme, at = cevreAt(), anahtar = `${zAlt}`;
+    let b = seritBellek.get(B);
+    if (!b || b.zemin !== kM.zemin || b.at !== at || b.ada !== kayit.cevre.planAda) seritBellek.set(B, b = { zemin: kM.zemin, at, ada: kayit.cevre.planAda, l: new Map() });
+    if (!b.l.has(anahtar)) { const zy = zeminYeri(), r = Kat.yolSeridi(parselYeri(m), B.sinir, yolKenarlari(B), zAlt, zy.yer, { en: Kat.YOL_CIKMA + 0.004, uzat: KAT_PAYI }); r.tahmin = zy.tahmin; b.l.set(anahtar, r); }
+    return b.l.get(anahtar);
   }
   /* Oturum sınırı (bahçede çekme sınırı, blokta plandaki blok) ve onaylanan bina: bodrumun bunu aşması söylenir; düzenleyicide mavi kesikli */
   function katSiniri(m) {
@@ -6825,8 +6933,8 @@ const Depo = (() => {
   /* Kırık parsel çizgisine bir köşesiyle değen dik bina, kenarını sınır boyunca uzatınca milimetrelerle sınırı aşar; kat sınırı bu kadar pay bırakır (m) */
   const KAT_PAYI = 0.03;
   function katYeri(m) {                                                    // parselin plan adasına giren kısmı ile binanın kendi tabanının birleşimi: bina her zaman içinde kalır
-    const B = kayit.birlesik[m.bi] || kayit.birlesik[0], F = tersYon(m.taban[0]), r = H.ortak(B.tam, kayit.cevre.planAda.filter(h => h.length)), l = r ? r.parca.filter(h => H.imzali(h) > 2).map(tersYon) : [];
-    const u = H.bolge([...(l.length ? l : [tersYon(B.tam)]), F], v => v.includes(true)), ic = u && u.length ? u.filter(h => H.imzali(h) > 2).map(H.sade) : [F];
+    const F = tersYon(m.taban[0]);
+    const u = H.bolge([...parselYeri(m), F], v => v.includes(true)), ic = u && u.length ? u.filter(h => H.imzali(h) > 2).map(H.sade) : [F];
     const serit = ic.flatMap(h => h.flatMap((a, i) => {                    // her kenarın dışında, uçlarından da taşan KAT_PAYI enli şerit
       const b = h[(i + 1) % h.length];
       if (H.uzak(a, b) < 1e-3) return [];
@@ -6842,17 +6950,42 @@ const Depo = (() => {
   /* Bodrum dışındaki katın çıkma payı: ölçüldüğü izin 1,50 m dışı, cepheye dik (gönyeli, md. 45) */
   const katBandi = (m, j) => { const k = m.dizi.kat[j], R = m.cikmaIz && m.cikmaIz[j]; return k && k.tur !== 'bodrum' && R ? Cati.disaKaydir(tersYon(R), Kat.CIKMA + 0.004) : null; };
   /* Katın sürüklenebileceği yer: katYeri ile çıkma payının ortak yeri; kat her zaman içinde kalır. genis: çıkma payı olmadan (durma nedenini ayırmak için) */
+  /* Katın sürüklenebileceği yer: katYeri ∩ çıkma payı (1,50 m), yan ve arka bahçede parsel sınırına 3 m'den yakın yer dışında (Kat.cikmaYasak), bitişikte yol şeridiyle;
+     katın izi ve kendisi her zaman içinde. ek(): yer3 (3 m olmadan) ve genis (çıkma payı ve 3 m olmadan), durma nedenini ayırmak için, istenince hesaplanır */
   function katYeriKat(m, j) {
-    const g = katYeri(m), b = katBandi(m, j);
-    if (!b) return { yer: g, genis: null };
-    const n = g.length, r = H.bolge([...g, b, tersYon(m.katTaban[j])], v => (v.slice(0, n).includes(true) && v[n]) || v[n + 1]);
-    const yer = r && r.length ? r.filter(h => H.imzali(h) > 0.5).map(H.sade) : [];
-    return yer.length && yer.every(h => h.length > 2) ? { yer, genis: g } : { yer: g, genis: null };
+    const g0 = katYeri(m), s = katSeridi(m, j), sr = s ? s.serit : [], b = katBandi(m, j), bitisik = !!s;
+    if (!b) return { yer: sr.length ? birles(g0, sr) : g0, bitisik };
+    const Y = cikmaYasakKat(m), C = katSiniri(m), F = tersYon(m.katTaban[j]), R = tersYon(m.cikmaIz[j]);
+    const bolge = (bant, yasak) => {
+      const yz = yasak && Y ? [...Y.serit, ...C, ...Y.on] : [], l = [...g0, ...(bant ? [b] : []), ...yz, ...sr, R, F];
+      const i0 = g0.length, is = i0 + (bant ? 1 : 0), ic = is + (yz.length ? Y.serit.length : 0), io = ic + (yz.length ? C.length : 0), ie = is + yz.length, ir = ie + sr.length;
+      const r = H.bolge(l, v => {
+        const yasakta = yz.length > 0 && v.slice(is, ic).includes(true) && !v.slice(ic, io).includes(true) && !v.slice(io, ie).includes(true);
+        return (v.slice(0, i0).includes(true) && (!bant || v[i0]) && !yasakta) || v.slice(ie, ir).includes(true) || v[ir] || v[ir + 1];
+      });
+      const y = r && r.length ? r.filter(h => H.imzali(h) > 0.5).map(H.sade) : [];
+      return y.length && y.every(h => h.length > 2) ? y : null;
+    };
+    const yer = bolge(true, true);
+    let ek = null;
+    return yer ? { yer, bitisik, ek: () => ek || (ek = { yer3: bolge(true, false), genis: bolge(false, false) }) } : { yer: bolge(false, false) || g0, bitisik };
   }
+  /* Yan ve arka bahçede çıkmanın yasak yeri (Kat.cikmaYasak): yapı yaklaşma sınırı ve bina, parsel, yola bakan kenarlar; kütle kurulurken bir kez */
+  function cikmaYasakKat(m) {
+    if (m.yasakBellek && m.yasakBellek.oturum === kayit.oturum) return m.yasakBellek.Y;
+    const B = kayit.birlesik[m.bi] || kayit.birlesik[0], Y = Kat.cikmaYasak(katSiniri(m), B.sinir, yolKenarlari(B), { mesafe: Kat.CIKMA_PARSEL });
+    m.yasakBellek = { oturum: kayit.oturum, Y };
+    return Y;
+  }
+  const birles = (A, B) => { const r = H.bolge([...A, ...B], v => v.includes(true)), l = r ? r.filter(h => H.imzali(h) > 0.01).map(H.sade) : []; return l.length && l.every(h => h.length > 2) ? l : A; };
   /* Düzenleme sınırda durduysa nedeni: çıkma payı olmadan daha ileri gidiyorsa çıkma payıdır */
   function kisitla(T, f) {
     const r = f(T.yer);
-    if (T.genis && (!r.p || r.neden === 'cekme')) { const g = f(T.genis); if (g.p && (!r.p || !ayniCokgen(tersYon(g.p), tersYon(r.p)))) r.neden = 'cikma'; }
+    if (T.ek && (!r.p || r.neden === 'cekme')) {
+      const { yer3, genis } = T.ek(), ileri = Y => { if (!Y) return false; const g = f(Y); return !!g.p && (!r.p || !ayniCokgen(tersYon(g.p), tersYon(r.p))); };
+      if (ileri(yer3)) r.neden = 'cikma3'; else if (ileri(genis)) r.neden = 'cikma';
+    }
+    if (r.neden === 'cekme' && T.bitisik) r.neden = 'cekmeYol';
     return r;
   }
   function kutleKur() {
@@ -7477,6 +7610,18 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
     if (kGirdi.tabanDustu) ic.push(dikkat('Onaylanan bina değiştiği için katlara özel tabanlar kaldırıldı; gerekiyorsa yeniden düzenle.'));
     for (const m of M.kutle) {
       const bina = M.kutle.length > 1 ? `Bina ${M.kutle.indexOf(m) + 1}` : '';
+      if (bitisikMi() && m.dizi.kat.some(k => k.tur !== 'bodrum')) ic.push(e('p', { class: 'aciklama' }, `${bina ? bina + ': b' : 'B'}itişik nizamda yol tarafında parsel sınırından 0,20 m çıkılabilir; yalnız çıkmanın altı yoldan en az 2,40 m olan yerde (kat planında taralı şerit). Açık çıkma (balkon) bitişik komşu sınırına 1,00 m'den fazla yaklaşamaz (md. 45/1-b-4).`));
+      (m.tasma || []).forEach((c, j) => {
+        if (!c || c.tasan < 0.01) return;
+        const ad = `${bina ? bina + ', ' : ''}${m.dizi.kat[j].ad}`, bit = bitisikMi(), yk = c.tahmin ? 'yaklaşık ' : '';
+        for (const p of c.parca) {
+          if (!bit || !p.yolda) { ic.push(dikkat(`${ad}: parsel sınırının ${m2(p.alan)} dışına taşıyor; ${bit ? 'bitişik nizamda yalnız yol tarafında 0,20 m çıkılabilir' : 'çıkma parselin dışına taşamaz'} (md. 45).`)); continue; }
+          if (p.derin > Kat.YOL_CIKMA + 0.005) ic.push(dikkat(`${ad}: yol tarafında parsel sınırından ${sayi(p.derin)} m çıkıyor; bitişik nizamda en çok 0,20 m.`));
+          if (p.alti === null) ic.push(dikkat(`${ad}: yol tarafındaki çıkmanın altında zemin kotu yok; 0,20 m çıkma için altı yoldan en az 2,40 m olmalı, denetlenemedi.`));
+          else if (p.alti < Kat.CIKMA_ALTI - 0.005) ic.push(dikkat(`${ad}: yol tarafındaki çıkmanın altı yoldan ${yk}${sayi(p.alti)} m; 0,20 m çıkma için en az 2,40 m.`));
+          else if (p.derin <= Kat.YOL_CIKMA + 0.005) ic.push(e('p', { class: 'aciklama' }, `${ad}: yol tarafında parsel sınırından ${sayi(p.derin)} m çıkıyor; bitişik nizamda 0,20 m'ye kadar olur, altı yoldan ${yk}${sayi(p.alti)} m (en az 2,40).`));
+        }
+      });
       if (m.cikmaBas >= 0) ic.push(e('p', { class: 'aciklama' }, `${bina ? bina + ': ç' : 'Ç'}ıkma ${m.dizi.kat[m.cikmaBas].ad.toLocaleLowerCase('tr')}ta başlıyor; ${izden(m, m.cikmaBas)} en çok 1,50 m çıkılabilir (md. 45)${m.dizi.kat[m.cikmaBas].tur === 'zemin' ? '; zemin katta çıkmanın altı zeminden en az 2,40 m olmalı, bu da yol eğimine bağlı' : ''}.`));
       (m.cikma || []).forEach((c, j) => {
       if (!c || c.tasan < 0.01) return;
@@ -7485,7 +7630,7 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
       ic.push(e('p', { class: 'aciklama' }, `${ad}: ${izden(m, j)} ${m2(c.tasan)} taşıyor; çıkma (md. 45).`));
       for (const p of c.parca) {
         if (p.derin > Kat.CIKMA + 0.005) ic.push(dikkat(`${ad}: ${p.yolda ? 'yol cephesinde' : 'yan ya da arka bahçe tarafında'} ${izden(m, j)} ${sayi(p.derin)} m çıkıyor; çıkma en çok 1,50 m (md. 45).`));
-        if (!p.yolda && p.parsele !== null && p.parsele < Kat.CIKMA_PARSEL - 0.005) ic.push(dikkat(`${ad}: çıkma parsel sınırına ${sayi(p.parsele)} m yaklaşıyor; yan ve arka bahçede en az 3,00 m kalmalı, bitişik tarafta açık çıkma en az 1,00 m (md. 45).`));
+        if (p.bahceye !== undefined ? p.bahceye !== null && p.bahceye < Kat.CIKMA_PARSEL - 0.005 : !p.yolda && p.parsele !== null && p.parsele < Kat.CIKMA_PARSEL - 0.005) ic.push(dikkat(`${ad}: çıkma yan ya da arka bahçede parsel sınırına ${sayi(p.bahceye ?? p.parsele)} m yaklaşıyor; en az 3,00 m kalmalı (md. 45/1).`));
         if (p.alti !== null && p.alti < Kat.CIKMA_ALTI - 0.005) ic.push(dikkat(`${ad}: çıkmanın altı zeminden ${c.tahmin ? 'yaklaşık ' : ''}${sayi(p.alti)} m; en az 2,40 m olmalı (md. 45).`));
         else if (p.alti === null) ic.push(e('p', { class: 'aciklama' }, `${ad}: çıkmanın altında zemin kotu yok; altı zeminden en az 2,40 m olmalı (md. 45), denetlenemedi.`));
       }
@@ -7821,7 +7966,7 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
      Kat tabanı o kata özel çokgendir (kGirdi.taban[bina][kat kimliği]); bina kütüphanesiyle (Bina) değişir, parselin plan adasından çıkmaz. Oturum sınırını aşan yer
      çıkmadır, Katlar'da md. 45'e göre denetlenir. "Üst katlara da" açıksa taban üstteki katlara da yazılır. Sürüklerken yalnız o görünüm çizilir, bırakınca her şey */
   let kKesitOlcek = null, kKesitTut = null, kKatHepsi = false, kPlanKat = null, kPlanTut = null, kPlanSecim = null;
-  const DUR_KAT = { ...DUR_YAZI, cekme: 'Parsel sınırı', taks: 'Parsel doldu', cikma: 'Çıkma en çok 1,50 m (md. 45)' }, KAT_SINIR = 1e9;       // kat tabanına alan sınırı yok (TAKS zemindeki taban içindir)
+  const DUR_KAT = { ...DUR_YAZI, cekme: 'Parsel sınırı', taks: 'Parsel doldu', cikma: 'Çıkma en çok 1,50 m (md. 45)', cikma3: 'Çıkma yan ve arka bahçede parsel sınırına en az 3,00 m (md. 45)', cekmeYol: 'Parsel sınırı; yol tarafında en çok 0,20 m (bitişik nizam, altı 2,40 m olan yerde)' }, KAT_SINIR = 1e9;       // kat tabanına alan sınırı yok (TAKS zemindeki taban içindir)
   const yuvarla5 = x => Math.round(x / 0.05) * 0.05;
   function katTabaniKoy(mi, j, F, once) {
     const m = kM.kutle[mi], l = m.dizi.kat, t = JSON.parse(once), d = t[mi] || (t[mi] = {}), ayni = ayniCokgen(F, tersYon(m.taban[0]));
@@ -7983,9 +8128,16 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
     for (const m of kut) {
       const mi = kM.kutle.indexOf(m), F = tersYon(m.katTaban[j]), n = F.length, ozel = m.katTaban[j] !== m.taban[0], c = m.cikma && m.cikma[j];
       sek.push(`<path class="pd-sinir" d="${yol(katSiniri(m).slice(0, -1))}"/>`, `<path class="pd-temel" d="${yol([m.taban[0]])}"/>`);
-      const bant = katBandi(m, j), izK = m.cikmaIzKat ? m.cikmaIzKat[j] : null;
+      const izK = m.cikmaIzKat ? m.cikmaIzKat[j] : null;
       if (izK !== null && izK >= 0) sek.push(`<path class="pd-iz" d="${yol([m.cikmaIz[j]])}"/>`);
-      if (bant) sek.push(`<path class="pd-cikma" d="${yol([bant])}"/>`);
+      if (katBandi(m, j)) sek.push(`<path class="pd-cikma" d="${yol(kPlanTut && kPlanTut.mi === mi && kPlanTut.yer ? kPlanTut.yer : katYeriKat(m, j).yer)}"/>`);      // katın gidebileceği en dış yer: çıkma payı ∩ parselin plan adası (bitişikte yol şeridiyle)
+      const ys = katSeridi(m, j);
+      if (ys && ys.serit.length) sek.push(`<path class="pd-serit" d="${yol(ys.serit)}"/>`);
+      if (ys && ys.kenar.length) {
+        const bilinmez = ys.kenar.some(k => k.bilinmiyor > 0.01), hepsiBilinmez = ys.kenar.every(k => k.bilinmiyor > k.boy - 0.01);
+        not.push(ys.serit.length ? `Yol tarafında parsel sınırından 0,20 m çıkılabilir (taralı şerit: altı yoldan ${ys.tahmin ? 'yaklaşık ' : ''}2,40 m olan yer)${bilinmez ? '; zemin kotu bilinmeyen yerde açılmadı' : ''}.`
+          : hepsiBilinmez ? 'Yol tarafındaki 0,20 m çıkma zemin kotu bilinmediği için açılmadı.' : `Yol tarafındaki 0,20 m çıkma altı yoldan 2,40 m olan yer olmadığı için açılmadı${bilinmez ? '; bir kısmında zemin kotu da bilinmiyor' : ''}.`);
+      }
       tut.push(`<path class="pd-govde" data-pt="govde" data-m="${mi}" tabindex="0" role="button" aria-label="${kacis(k0.ad)} tabanı, ${sayi(H.alan(F))} metrekare: sürükle ya da ok tuşlarıyla kaydır" d="${yol([F])}"/>`);
       F.forEach((a, i) => tut.push(`<path class="pd-kenar" data-pt="kenar" data-m="${mi}" data-i="${i}" tabindex="0" role="button" aria-label="Kenar, ${sayi(H.uzak(a, F[(i + 1) % n]))} metre: sürükle, ok tuşları, çift tıklayınca yeni köşe" d="M${P(a)}L${P(F[(i + 1) % n])}"/>`));
       F.forEach((a, i) => { const s = kPlanSecim && kPlanSecim.mi === mi && kPlanSecim.i === i, [x, y] = px(a); tut.push(`<g class="pd-kose${s ? ' secili' : ''}" data-pt="kose" data-m="${mi}" data-i="${i}" tabindex="0" role="button" aria-label="Köşe: sürükle ya da ok tuşları; seçiliyken Delete kaldırır"><rect class="pd-kose-dis" x="${f(x - r1)}" y="${f(y - r1)}" width="${f(2 * r1)}" height="${f(2 * r1)}"/><rect class="pd-kose-ic" x="${f(x - r2)}" y="${f(y - r2)}" width="${f(2 * r2)}" height="${f(2 * r2)}"/></g>`); });
@@ -8004,7 +8156,7 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
       `<button type="button" class="d" data-pd="uygula"${j < l.length - 1 ? '' : ' disabled'}>Üst katlara uygula</button><button type="button" class="d" data-pd="sifirla"${ozelVar ? '' : ' disabled'}>Binanın tabanına döndür</button>` +
       `${kPlanSecim ? '<button type="button" class="d" data-pd="kosesil">Köşeyi kaldır</button>' : ''}</div>` +
       `<svg class="k-duzen-svg" viewBox="0 0 ${f(w)} ${f(h)}" role="group" aria-label="${kacis(k0.ad)}, tabanı düzenlenir">${sek.join('')}${tut.join('')}${dur ? `<text class="hale y-sifir" font-size="${f(yb * 0.9)}" x="${f(w / 2)}" y="${f(yb * 1.4)}">${kacis(dur)}</text>` : ''}</svg>` +
-      `<p class="k-plan-not">${kacis(not.join(' '))} Gövdeyi, kenarı ya da köşeyi sürükle (${dikAci ? '90°: köşeler dik kalır' : 'Serbest'}; birinci sayfadaki 90° / Serbest ile değişir). ${kacis(k0.tur === 'bodrum' ? 'Kat tabanı parselin plan adasından çıkmaz; bodrumun mavi kesikli oturum sınırını aşması burada denetlenmez.' : `Kat tabanı parselin plan adasından çıkmaz. Çıkma ${kut.length > 1 ? 'başladığı katın altındaki izden' : izden(kut[0], j)} en çok 1,50 m: turuncu kesikli çizgi (md. 45).`)} Ok tuşları 10 cm, Shift ile 1 m.</p>`;
+      `<p class="k-plan-not">${kacis(not.join(' '))} Gövdeyi, kenarı ya da köşeyi sürükle (${dikAci ? '90°: köşeler dik kalır' : 'Serbest'}; birinci sayfadaki 90° / Serbest ile değişir). ${kacis(k0.tur === 'bodrum' ? 'Kat tabanı parselin plan adasından çıkmaz; bodrumun mavi kesikli oturum sınırını aşması burada denetlenmez.' : `Kat tabanı turuncu kesikli çizgiyi geçmez: çıkma ${kut.length > 1 ? 'başladığı katın altındaki izden' : izden(kut[0], j)} en çok 1,50 m, yan ve arka bahçede parsel sınırına en az 3,00 m (md. 45); parselin plan adasından çıkılmaz${bitisikMi() ? ', bitişik nizamda yol tarafında 0,20 m çıkılabilir' : ''}.`)} Ok tuşları 10 cm, Shift ile 1 m.</p>`;
     if (kPlanOdak) { kPlanlar.querySelector(kPlanOdak)?.focus({ preventScroll: true }); kPlanOdak = null; }
   }
   let kPlanDur = null, kPlanOdak = null, kPlanKutu = null;
