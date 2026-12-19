@@ -331,6 +331,15 @@ svg .y-kose { fill: #4c5d7d; }
 .k-lejant i.p-bilinmiyor { border-color: #9aa49f; border-top-style: dashed; }
 .k-lejant i.p-kesit { border-color: var(--sinir); border-top-width: 1.5px; border-top-style: dashed; }
 .k-lejant i.p-komsu-kutle { height: 10px; border: 1px solid #8f887b; background: #e7e1d5; vertical-align: -1px; }
+.k-lejant i.p-kullanim { height: 10px; border: 1px solid var(--ozalit); background: rgba(31, 74, 143, .22); vertical-align: -1px; }
+.k-lejant i.p-sacak { border-color: var(--ozalit); border-top-width: 1.5px; border-top-style: dashed; }
+.k-plan-bodrum { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.k-plan-bodrum .d { min-height: 28px; padding: 1px 10px; font-size: 13px; }
+.p-cati-taban { fill: rgba(31, 74, 143, .07); stroke: var(--ozalit); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.p-kullanim { fill: rgba(31, 74, 143, .22); stroke: var(--ozalit); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.p-sacak { fill: none; stroke: var(--ozalit); stroke-width: 1.2; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
+.p-cati-cizgi { fill: none; stroke: var(--ozalit); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.p-korkuluk { fill: none; stroke: var(--ozalit); stroke-width: 2.4; vector-effect: non-scaling-stroke; }
 .k-plan-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .k-plan { margin: 0; border: 1px solid var(--cizgi); background: #fff; }
 .k-plan figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 7px 10px 4px; font-size: 13px; color: var(--ikincil); }
@@ -2748,20 +2757,50 @@ const Cevre = (() => {
    duz: saçakta biter. teras: kullanılan düz çatı, çevresinde 1,10 m korkuluk. kirma: her cepheden aynı eğimle; bir nokta, iki ucundaki açıortay
    doğrularının arasında kalan (kamasının içindeki) kenarlardan en yakınının eğik düzlemindedir: dışbükey tabanda tam kırma çatı, L biçimli tabanda
    iç köşeden dere çıkar. besik: mahya verilen doğrultuda (yola koşut; dik: yola dik), iki yana eğim, yan cephelerde alın duvarı. mansard: önce 70°'lik
-   2,70 m dik kısım, üstü verilen eğimle. Eğim en çok %45, mahya saçaktan en çok 5,00 m (md. 44); mahyayı aşan yer düz kesilir. */
+   2,70 m dik kısım, üstü verilen eğimle. Eğim en çok %45, mahya saçaktan en çok 5,00 m (md. 44); mahyayı aşan yer düz kesilir.
+   Saçak (md. 46): planda yoksa en çok 0,60 m; çıkmalı binada çıkmadan 0,50 m; bodrum hariç 2 katı geçmeyen ayrık binada, saçak ucu parsel sınırına 2,00 m'den
+   yaklaşmıyorsa belediyenin kabulüyle 1,00 m. Çatı eğimi saçak ucundan ölçülür (md. 44/2): kırma ve beşik çatı saçak kadar dışa kaydırılmış tabandan
+   kurulur, cephede saçak seviyesiyle çatı arası kalan şerit duvar olur; mansardda dik kısım cepheden başlar (saçak alınmaz), terasta saçak yok.
+   Çatı arasında asgari yükseklik aranmaz (md. 44/12); kullanılabilir alan, çatı örtüsünün saçak seviyesinden yüksekliği 1,80 m'yi aşan yer (kullanım
+   kolaylığı eşiği, yönetmelik değil). */
 const Cati = (() => {
   'use strict';
   const H = Hesap;
   const TURLER = [['duz', 'Düz'], ['teras', 'Teras (kullanılan çatı)'], ['kirma', 'Kırma'], ['besik', 'Beşik'], ['mansard', 'Mansard']];
   const EGIM = 33, EGIM_EN_AZ = 5, EGIM_EN_COK = 45, MAHYA = 5, KORKULUK = 1.1, MANSARD_ACI = 70, MANSARD_H = 2.7;
   const MANSARD_S = Math.tan(MANSARD_ACI * Math.PI / 180), MANSARD_D = MANSARD_H / MANSARD_S;          // dik kısmın eğimi (oran) ve cepheden genişliği (m)
+  const SACAK = 0.6, SACAK_EN_COK = 1, SACAK_CIKMA = 0.5, SACAK_PARSEL = 2, KULLANIM_H = 1.8;
   const egik = tur => tur === 'kirma' || tur === 'besik' || tur === 'mansard';
+  const sacakli = c => (c.tur === 'kirma' || c.tur === 'besik') && c.sacak > 0;
 
-  /* girdi: {tur, egim (%), dik} → geçerli değerler */
+  /* girdi: {tur, egim (%), dik, sacak (m)} → geçerli değerler */
   function duzelt(c) {
-    const tur = c && TURLER.some(([a]) => a === c.tur) ? c.tur : 'duz', e = c ? Number(c.egim) : NaN;
-    return { tur, egim: Number.isFinite(e) ? Math.min(EGIM_EN_COK, Math.max(EGIM_EN_AZ, e)) : EGIM, dik: !!(c && c.dik) };
+    const tur = c && TURLER.some(([a]) => a === c.tur) ? c.tur : 'duz', e = c ? Number(c.egim) : NaN, s = c && c.sacak !== undefined && c.sacak !== null ? Number(c.sacak) : NaN;
+    return { tur, egim: Number.isFinite(e) ? Math.min(EGIM_EN_COK, Math.max(EGIM_EN_AZ, e)) : EGIM, dik: !!(c && c.dik),
+      sacak: Number.isFinite(s) ? Math.round(Math.min(SACAK_EN_COK, Math.max(0, s)) * 100) / 100 : SACAK };
   }
+
+  /* Saatin tersine çokgeni dışa kaydırır (köşelerde uzatılmış kenarlar; sivri köşede kesik). Kendini keserse kenarlara şerit eklenmiş birleşim */
+  function disaKaydir(F, s) {
+    if (!(s > 0)) return F;
+    const n = F.length, E = F.map((a, i) => { const u = H.birim(a, F[(i + 1) % n]); return { u, o: [u[1], -u[0]] }; }), P = [];
+    F.forEach((v, j) => {
+      const e1 = E[(j - 1 + n) % n], e2 = E[j], p1 = H.kay(v, e1.o, s), p2 = H.kay(v, e2.o, s), x = H.kesis(p1, e1.u, p2, e2.u);
+      if (!x || H.uzak(x, v) > 4 * s) { if (H.uzak(p1, p2) > 1e-9) P.push(p1); P.push(p2); } else P.push(x);
+    });
+    const kesisir = (a, b, c, d) => { const r = H.capraz(H.fark(b, a), H.fark(c, a)), q = H.capraz(H.fark(b, a), H.fark(d, a)), u = H.capraz(H.fark(d, c), H.fark(a, c)), w = H.capraz(H.fark(d, c), H.fark(b, c)); return r * q < -1e-12 && u * w < -1e-12; };
+    let basit = H.imzali(P) > H.imzali(F);
+    for (let i = 0; basit && i < P.length; i++) for (let j = i + 2; j < P.length; j++) {
+      if (i === 0 && j === P.length - 1) continue;
+      if (kesisir(P[i], P[(i + 1) % P.length], P[j], P[(j + 1) % P.length])) { basit = false; break; }
+    }
+    if (basit) return P;
+    const serit = F.map((a, i) => { const b = F[(i + 1) % n], { u, o } = E[i], a0 = H.kay(a, u, -s), b0 = H.kay(b, u, s); return [a0, b0, H.kay(b0, o, s), H.kay(a0, o, s)]; });
+    const g = H.bolge([F, ...serit], v => v.includes(true)), dis = g ? g.filter(h => H.imzali(h) > 0).sort((x, y) => H.imzali(y) - H.imzali(x)) : [];
+    return dis.length ? H.sade(dis[0]) : F;
+  }
+  /* Çatının kurulduğu taban: kırma ve beşikte saçak kadar dışa kaydırılmış, öbürlerinde tabanın kendisi */
+  const catiTabani = (F, c) => sacakli(c) ? disaKaydir(F, c.sacak) : F;
 
   /* Saatin tersine çokgenin kenarları: iç normal n ve kaması (kenarın içi ile iki ucundaki açıortay doğruları): yarı düzlemler [nrm, c], nrm·q ≥ c */
   const ters = h => H.imzali(h) > 0 ? h : [...h].reverse();
@@ -2817,7 +2856,7 @@ const Cati = (() => {
   function yukseklikIslevi(F, c, yon) {
     c = duzelt(c);
     if (!egik(c.tur) || !F || F.length < 3) return () => 0;
-    F = ters(F);
+    F = catiTabani(ters(F), c);
     if (c.tur === 'besik') { const b = besikEksen(F, c, yon); return q => { const t = H.ic(b.n, q); return Math.min(MAHYA, profil(c, Math.max(0, Math.min(t - b.t0, b.t1 - t)))); }; }
     const E = kenarlar(F);
     return q => Math.min(MAHYA, profil(c, uzaklik(E, q)));
@@ -2866,10 +2905,11 @@ const Cati = (() => {
     if (onbellek.size > 24) onbellek.delete(onbellek.keys().next().value);
     return sonuc;
   }
-  function yuzlerHesap(F, c, z0, yon) {
-    const sonuc = { yuz: [], duvar: [], cizgi: [], mahya: 0, tepe: null, kesik: false, hata: false };
-    if (!F || c.tur === 'duz') return sonuc;
-    const n = F.length;
+  function yuzlerHesap(T, c, z0, yon) {                                    // T: en üst katın tabanı; F: çatının kurulduğu taban (saçaklıysa dışa kaydırılmış)
+    const sonuc = { yuz: [], duvar: [], cizgi: [], mahya: 0, tepe: null, kesik: false, hata: false, sacak: null };
+    if (!T || c.tur === 'duz') return sonuc;
+    const F = catiTabani(T, c), n = F.length;
+    if (F !== T) sonuc.sacak = F;
     if (c.tur === 'teras') {
       F.forEach((a, i) => { const b = F[(i + 1) % n]; sonuc.duvar.push({ z0, ust: [[...a, z0 + KORKULUK], [...b, z0 + KORKULUK]] }); });
       cizgiler(sonuc, z0);
@@ -2887,9 +2927,9 @@ const Cati = (() => {
       if (kes1) for (const P of kes(sonuc, F, K, [[b.n, b.t0 + dk], [[-b.n[0], -b.n[1]], -(b.t1 - dk)]])) ekle(P, () => z0 + MAHYA);
       sonuc.kesik = kes1;
       sonuc.mahya = Math.min(MAHYA, s * yariEn);
-      /* alın duvarları: kenar boyunca çatının yüksekliği sıfır değilse saçaktan çatıya */
-      F.forEach((a, i) => {
-        const q = F[(i + 1) % n], ta = H.ic(b.n, a), tq = H.ic(b.n, q), kir = [0, 1];
+      /* alın duvarları (ve saçaklıysa cephedeki şerit): cephe boyunca çatının yüksekliği sıfır değilse saçak seviyesinden çatıya */
+      T.forEach((a, i) => {
+        const q = T[(i + 1) % T.length], ta = H.ic(b.n, a), tq = H.ic(b.n, q), kir = [0, 1];
         for (const t of [tm, b.t0 + dk, b.t1 - dk]) if ((t - ta) * (t - tq) < 0) kir.push((t - ta) / (tq - ta));
         kir.sort((x, y) => x - y);
         const ust = kir.filter((l, x) => !x || l - kir[x - 1] > 1e-9).map(l => { const r = H.kay(a, H.fark(q, a), l); return [r[0], r[1], z(r)]; });
@@ -2919,10 +2959,46 @@ const Cati = (() => {
       });
       for (const P of duz) ekle(P, () => z0 + MAHYA);
       sonuc.kesik = duz.length > 0;
+      if (F !== T) {                                                         // saçaklı kırma: cephede saçak seviyesinden çatıya kalan şerit duvar
+        const hz = q => Math.min(MAHYA, profil(c, uzaklik(E, q)));
+        T.forEach((a, i) => {
+          const q = T[(i + 1) % T.length], m = Math.max(1, Math.ceil(H.uzak(a, q) / 0.25)), ust = [];
+          for (let j = 0; j <= m; j++) { const r = H.kay(a, H.fark(q, a), j / m); ust.push([r[0], r[1], z0 + hz(r)]); }
+          const sade = ust.filter((p, x) => x === 0 || x === ust.length - 1 || Math.abs((ust[x + 1][2] - p[2]) - (p[2] - ust[x - 1][2])) > 1e-9);
+          if (sade.some(r => r[2] - z0 >= 1e-3)) sonuc.duvar.push({ z0, ust: sade });
+        });
+      }
     }
     for (const h of sonuc.yuz) for (const q of h) if (!sonuc.tepe || q[2] > sonuc.tepe[2]) sonuc.tepe = q;
     if (c.tur !== 'besik') sonuc.mahya = sonuc.tepe ? sonuc.tepe[2] - z0 : 0;
     cizgiler(sonuc, z0);
+    if (sonuc.sacak) F.forEach((a, i) => { const b = F[(i + 1) % n]; sonuc.cizgi.push([[...a, z0], [...b, z0]]); });      // saçak ucu
+    return sonuc;
+  }
+
+  /* Çatı arasında çatı örtüsünün saçak seviyesinden yüksekliği h'yi (varsayılan 1,80 m) aşan yer, en üst katın tabanı içinde: {alan, parca} */
+  const kullanimOnbellek = new Map();
+  function kullanim(T, c, yon, h = KULLANIM_H) {
+    c = duzelt(c);
+    if (!egik(c.tur) || !T || T.length < 3) return { alan: 0, parca: [], hata: false };
+    const anahtar = JSON.stringify([T, c, yon || null, h]);
+    if (kullanimOnbellek.has(anahtar)) return kullanimOnbellek.get(anahtar);
+    T = ters(T);
+    const F = catiTabani(T, c), s = c.egim / 100, S = { hata: false }, k = H.kutuBul(F), p = 2, K = [[k[0] - p, k[1] - p], [k[2] + p, k[1] - p], [k[2] + p, k[3] + p], [k[0] - p, k[3] + p]];
+    let parca = [];
+    if (h < MAHYA - 1e-9) {
+      if (c.tur === 'besik') {
+        const b = besikEksen(F, c, yon), dh = h / s;
+        if (b.t0 + dh < b.t1 - dh) parca = kes(S, T, K, [[b.n, b.t0 + dh], [[-b.n[0], -b.n[1]], -(b.t1 - dh)]]);
+      } else {
+        const dh = c.tur === 'mansard' ? (h <= MANSARD_H ? h / MANSARD_S : MANSARD_D + (h - MANSARD_H) / s) : h / s;
+        const E = kenarlar(F), alcak = E.map(e => kutuKirp(K, [...e.kama, [[-e.n[0], -e.n[1]], -(H.ic(e.n, e.a) + dh)]]));       // kenarın kamasında yüksekliğin h'den az olduğu yer
+        parca = cikar(S, F, alcak).flatMap(Q => { const r = H.ortak(Q, [[T]]); if (!r) S.hata = true; return parcalar(r) || []; });
+      }
+    }
+    const sonuc = { alan: parca.reduce((x, q) => x + H.alan(q), 0), parca, hata: S.hata };
+    kullanimOnbellek.set(anahtar, sonuc);
+    if (kullanimOnbellek.size > 24) kullanimOnbellek.delete(kullanimOnbellek.keys().next().value);
     return sonuc;
   }
   /* yüzlerin saçakta olmayan kenarları (mahya, dere, kırma, mansard kırığı) ve duvarların üst ve yan çizgileri; aynı çizgi bir kez */
@@ -2940,7 +3016,8 @@ const Cati = (() => {
     }
   }
 
-  return { TURLER, duzelt, egik, kenarlar, uzaklik, yukseklikIslevi, yuzler, EGIM, EGIM_EN_COK, MAHYA, KORKULUK, MANSARD_ACI, MANSARD_H };
+  return { TURLER, duzelt, egik, sacakli, kenarlar, uzaklik, yukseklikIslevi, yuzler, kullanim, disaKaydir, catiTabani: (F, c) => catiTabani(ters(F), duzelt(c)),
+    EGIM, EGIM_EN_COK, MAHYA, KORKULUK, MANSARD_ACI, MANSARD_H, SACAK, SACAK_EN_COK, SACAK_CIKMA, SACAK_PARSEL, KULLANIM_H };
 })();
 
 /* Kayıt: servisten gelen ham kayıtlardan, sonraki aşamanın da kullanacağı tek parsel kaydını kurar.
@@ -3907,7 +3984,7 @@ const Dxf = (() => {
           else if (b) b.l.push(e);
         }
       }
-      ciz = varliklar(satir, ...bolum.ENTITIES);
+      ciz = varliklar(satir, ...bolum.ENTITIES).filter(e => tam(e, 67, 0) !== 1);      // yalnız model uzayı (ezdxf modelspace() gibi): AutoCAD etkin kâğıt uzayını da ENTITIES'e 67 = 1 ile yazar
     } catch { return { durum: 'dxf-bozuk' }; }
 
     const katman = [], sira = new Map(), cizgi = [], yazi = [];
@@ -4396,6 +4473,105 @@ const PdfOku = (() => {
 
   return { oku, yukle };
 })();
+/* DwgOku: DWG'yi tarayıcıda DXF'e çevirir. Sitede kullanılır (yerel sayfada DWG'yi sunucu.py, bilgisayardaki AutoCAD'le çevirir); çıkan DXF sayfanın kendi
+   DXF okuyucusuna (Dxf.oku) gider, çizimin gerisi DXF'teki gibidir. Çeviriyi LibreDWG yapar: npm @mlightcad/libredwg-web 0.9.15'in WebAssembly derlemesi
+   (GPL-3.0; kaynak ve lisans sayfanın yanındaki dwg/ klasöründe, KAYNAK.md ve LICENSE). Kitaplık yalnız DWG açılınca yüklenir: yükleyici 110 KB,
+   WebAssembly 7,9 MB. Çizim bilgisayardan çıkmaz, yalnız tarayıcıda işlenir.
+   - LibreDWG'nin dönüş kodu bit maskesidir: 128 ve üstü kritik (dosya okunamadı), altı uyarıdır (örneğin tanınmayan sınıf) ve çıktı kullanılır.
+   - LibreDWG'nin DXF yazıcısı eski tip 2B POLYLINE köşelerinin şişkinliğini (yay, grup kodu 42) yazmıyor; DWG'den okuduğu değer doğru. Şişkinlik kendi
+     verisinden alınıp DXF'teki aynı tanıtıcılı POLYLINE'ın köşelerine eklenir (LWPOLYLINE'da sorun yok). */
+const DwgOku = (() => {
+  'use strict';
+  const KRITIK = 128;
+  let modul = null, sira = Promise.resolve();
+  /* Kitaplık bir kez yüklenir; yüklenemezse sonraki denemede yeniden */
+  function yukle() {
+    if (!modul) {
+      modul = (async () => {
+        const kok = new URL('dwg/', location.href).href;
+        const { default: kur } = await import(kok + 'libredwg-web.js');
+        return kur({ locateFile: ad => kok + ad, print: () => {}, printErr: () => {} });
+      })();
+      modul.catch(() => { modul = null; });
+    }
+    return modul;
+  }
+
+  /* DWG'deki eski tip 2B POLYLINE'ların köşe şişkinlikleri: tanıtıcı (büyük harf, onaltılık) → [şişkinlik]; hiç yoksa boş */
+  function siskinlikler(M, ad) {
+    const l = new Map(), r = M.dwg_read_file(ad);
+    if (!r || !r.data) return l;
+    try {
+      if (!(r.error < KRITIK)) return l;
+      const tip = M.Dwg_Object_Type.TYPE_POLYLINE_2D.value, n = M.dwg_get_num_objects(r.data);
+      for (let i = 0; i < n; i++) {
+        const o = M.dwg_get_object(r.data, i);
+        if (!o || M.dwg_object_get_fixedtype(o) !== tip) continue;
+        const h = M.dwg_object_get_handle_object(o), v = M.dwg_entity_polyline_2d_get_vertices(o), b = ((v && v.data) || []).map(x => Number(x.bulge) || 0);
+        if (h && h.value !== undefined && b.some(x => x !== 0)) l.set(BigInt(h.value).toString(16).toUpperCase(), b);
+      }
+    } finally { M.dwg_free(r.data); }
+    return l;
+  }
+  /* DXF baytlarına (her bayt bir harf, kod sayfası bozulmaz) eksik 42'leri ekler: tanıtıcısı listedeki POLYLINE'ın k. köşesine, 42 yoksa */
+  function siskinlikEkle(dxf, l) {
+    if (!l.size) return dxf;
+    let s = '';
+    for (let i = 0; i < dxf.length; i += 32768) s += String.fromCharCode.apply(null, dxf.subarray(i, i + 32768));
+    const son = s.includes('\r\n') ? '\r\n' : '\n', sat = s.split(/\r?\n/), cikti = [];
+    let eklendi = 0;
+    for (let i = 0; i + 1 < sat.length;) {
+      if (sat[i].trim() === '0' && sat[i + 1].trim() === 'POLYLINE') {
+        let j = i + 2, ad = null;
+        while (j + 1 < sat.length && sat[j].trim() !== '0') { if (sat[j].trim() === '5') ad = sat[j + 1].trim().toUpperCase(); j += 2; }
+        const b = ad && l.get(ad);
+        for (let k = i; k < j; k++) cikti.push(sat[k]);
+        i = j;
+        if (!b) continue;
+        let kose = 0;
+        while (i + 1 < sat.length && !(sat[i].trim() === '0' && sat[i + 1].trim() === 'SEQEND')) {
+          if (sat[i].trim() === '0' && sat[i + 1].trim() === 'VERTEX') {
+            let e = i + 2, var42 = false, sonra = -1;
+            while (e + 1 < sat.length && sat[e].trim() !== '0') { const kod = sat[e].trim(); if (kod === '42') var42 = true; if (kod === '30' || (kod === '20' && sonra < 0)) sonra = e + 2; e += 2; }
+            const x = b[kose++] || 0;
+            for (let k = i; k < e; k++) {
+              cikti.push(sat[k]);
+              if (k + 1 === (sonra < 0 ? e : sonra) && x !== 0 && !var42) { cikti.push(' 42', String(x)); eklendi++; }
+            }
+            i = e;
+          } else { cikti.push(sat[i], sat[i + 1]); i += 2; }
+        }
+      } else { cikti.push(sat[i], sat[i + 1]); i += 2; }
+    }
+    if (sat.length % 2) cikti.push(sat[sat.length - 1]);
+    if (!eklendi) return dxf;
+    const t = cikti.join(son), o = new Uint8Array(t.length);
+    for (let i = 0; i < t.length; i++) o[i] = t.charCodeAt(i) & 255;
+    return o;
+  }
+  /* Yüklü modülle eşzamanlı çeviri (Node'da da denenir): DWG baytları → {dxf, kod}; okunamazsa Error('dwg-okunamadi'), e.kod */
+  function cevir(M, bayt) {
+    const giris = 'g.dwg', cikis = 'c.dxf';
+    try {
+      M.FS.writeFile(giris, bayt instanceof Uint8Array ? bayt : new Uint8Array(bayt));
+      const kod = Number(M.dwg_write_dxf(giris, cikis));
+      const cikti = M.FS.analyzePath(cikis, false).exists ? M.FS.readFile(cikis) : null;
+      if (!(kod < KRITIK) || !cikti || !cikti.length) { const e = new Error('dwg-okunamadi'); e.kod = kod; throw e; }
+      let l = new Map();
+      try { l = siskinlikler(M, giris); } catch { /* şişkinlik okunamazsa DXF olduğu gibi */ }
+      return { dxf: siskinlikEkle(cikti, l), kod };
+    } finally {
+      for (const f of [giris, cikis]) try { if (M.FS.analyzePath(f, false).exists) M.FS.unlink(f); } catch { /* yok */ }
+    }
+  }
+  /* Tarayıcıda: kitaplığı yükler, çevirir. Çeviriler sırayla (dosya adları ortak) */
+  function oku(bayt) {
+    const is = sira.then(async () => cevir(await yukle(), bayt));
+    sira = is.catch(() => {});
+    return is;
+  }
+  return { oku, yukle, cevir, KRITIK };
+})();
 /* NotOku: belediyenin plan notu PDF'inin metni ve maddeleri, tarayıcıda. Sitede kullanılır; yerel sayfada sunucu.py okur (pdfplumber), sonuç aynı biçimde.
    Yerel yolu birebir izler:
    - harflerin kutusu pdfminer 20260107 gibi: yazı durumu (Tc, Tw, Tz, TL, Tf, Ts, Tm, Td, TD, T*, ', "), q/Q yazı durumunu da saklar, " satır atlamaz;
@@ -4749,7 +4925,7 @@ const Depo = (() => {
   let ikizTaraf = [];                                 // ikizde kullanıcının seçtiği bitişik taraf, birleşik parça başına seçeneğin sırası
   let cizim = null;                                   // verilen çizim: {ad, tur, ham, es, kilit}; kilit: sınırı hangi parsele uygulandı
   let onay = null, onayDustu = null, onayNotu = '', onayAnahtar = null;      // mimar onayı: bu parselinki; düştüyse eskisi; yazılan not
-  const YEREL_SUNUCU = false;  // sunucu.py ile açıldı mı; sitedeki kopyada false: DXF ve PDF tarayıcıda okunur (PDF yanındaki pdfjs/ ile), DWG okunmaz, plan notu metni gelmez
+  const YEREL_SUNUCU = false;  // sunucu.py ile açıldı mı; sitedeki kopyada false: DXF, PDF (yanındaki pdfjs/ ile), DWG (yanındaki dwg/ ile) ve plan notu tarayıcıda okunur
   const DOSYADAN = location.protocol === 'file:';      // dosyadan açılan sayfa: sunucu yok, pdf.js de yüklenemez; yalnız DXF okunur
   /* Kayıtların veri tabanı (Depo): sitede aynı kökenden, yerel sayfada sitenin API'si (CORS). Denemede localStorage 'parsel-api' başka adres verir */
   const PARSEL_API = (() => {
@@ -4891,8 +5067,9 @@ const Depo = (() => {
     'autocad-yok': 'DWG\'yi okumak için bu bilgisayarda AutoCAD gerekiyor. Çizimi DXF ya da PDF olarak kaydedip onu ver.',
     'dwg-açılmadı': 'AutoCAD bu DWG\'yi açamadı. Dosyayı AutoCAD\'de açıp DXF olarak kaydetmeyi dene.',
     'dxf-bozuk': 'DXF dosyası bozuk görünüyor, okunamadı.', 'pdf-bozuk': 'PDF dosyası bozuk görünüyor, okunamadı.', 'pdf-şifreli': 'PDF şifreli. Şifresiz hâlini ver.',
-    'pdf-taranmış': `Bu PDF taranmış görüntü, içinde çizgi yok. ${YEREL_SUNUCU ? 'DWG, DXF' : 'DXF'} ya da bilgisayardan alınmış PDF ver.`, 'pdf-boş': 'Bu PDF\'te çizgi yok.',
-    'çok-büyük': 'Çizim çok büyük. Yalnız parseli ve çevresini içeren bir dosya ver.', 'tanınmadı': `Yalnız ${YEREL_SUNUCU ? 'DWG, DXF ve PDF' : 'DXF ve PDF'} okunur.`, hata: 'Çizim okunamadı.',
+    'pdf-taranmış': `Bu PDF taranmış görüntü, içinde çizgi yok. ${DOSYADAN ? 'DXF' : 'DWG, DXF'} ya da bilgisayardan alınmış PDF ver.`, 'pdf-boş': 'Bu PDF\'te çizgi yok.',
+    'çok-büyük': 'Çizim çok büyük. Yalnız parseli ve çevresini içeren bir dosya ver.', 'tanınmadı': `Yalnız ${DOSYADAN ? 'DXF' : 'DWG, DXF ve PDF'} okunur.`, hata: 'Çizim okunamadı.',
+    'dwg-tarayici': 'Bu DWG tarayıcıda okunamadı. Dosyayı AutoCAD\'de açıp DXF olarak kaydetmeyi dene.', 'dwg-kitaplik': 'DWG okuyucu (LibreDWG) yüklenemedi. Sayfayı yenile ya da çizimin DXF\'ini ver.',
     'pdf-kitaplik': 'PDF okuyucu (pdf.js) yüklenemedi. Sayfayı yenile ya da çizimin DXF\'ini ver.',
   };
   const SAKLI = 'parsel-cizim';                       // sayfa yenilenince çizimdeki sınır kaybolmasın; sekme kapanınca silinir
@@ -5088,16 +5265,25 @@ const Depo = (() => {
     if (!dosya) return;
     const dxf = /\.dxf$/i.test(dosya.name), pdf = /\.pdf$/i.test(dosya.name), dwg = /\.dwg$/i.test(dosya.name);
     if (DOSYADAN && !dxf) return durum(`${dwg ? 'DWG' : pdf ? 'PDF' : 'Bu dosya'} dosyadan açılan sayfada okunmuyor: sayfayı sunucu.py ile aç ya da çizimi DXF olarak ver.`, true);
-    if (!YEREL_SUNUCU && !dxf && !pdf) return durum(`${dwg ? 'DWG' : 'Bu dosya'} bu sayfada okunmuyor: çizimi AutoCAD'de DXF ya da PDF olarak kaydedip onu ver. DWG yalnız stüdyodaki yerel kopyada okunur.`, true);
+    if (!YEREL_SUNUCU && !dxf && !pdf && !dwg) return durum('Bu dosya bu sayfada okunmuyor: DWG, DXF ya da PDF ver.', true);
     if (sira) sira.abort();
     const benim = sira = new AbortController();
     $('bos').hidden = true;
     $('is').classList.add('bekliyor');
     isaretle();
-    durum(`${dosya.name} okunuyor${dwg ? ', DWG\'yi AutoCAD çeviriyor' : ''}.`);
+    durum(`${dosya.name} okunuyor${dwg ? (YEREL_SUNUCU ? ', DWG\'yi AutoCAD çeviriyor' : ', DWG tarayıcıda çevriliyor (ilk açılışta 8 MB okuyucu yüklenir)') : ''}.`);
     const bitir = (yazi, ...alan) => { $('is').classList.remove('bekliyor'); $('bos').hidden = !!kayit; isaretle(...alan); durum(yazi, true); };
     let ham = null;
-    const tarayicida = async () => { const b = new Uint8Array(await dosya.arrayBuffer()); return pdf ? PdfOku.oku(b) : Dxf.oku(b); };       // yerel sunucu yokken DXF'i ve PDF'i sayfa okur (sonucu cizim.py'ninkiyle aynı)
+    const tarayicida = async () => {                                    // yerel sunucu yokken DXF'i ve PDF'i sayfa okur (sonucu cizim.py'ninkiyle aynı)
+      const b = new Uint8Array(await dosya.arrayBuffer());
+      if (dwg) {                                                        // sitede DWG'yi LibreDWG (WebAssembly) DXF'e çevirir; çıkan DXF sayfanın okuyucusundan geçer
+        let r;
+        try { r = await DwgOku.oku(b); } catch (h) { console.error(h); return { durum: h && h.message === 'dwg-okunamadi' ? 'dwg-tarayici' : 'dwg-kitaplik' }; }
+        const x = Dxf.oku(r.dxf);
+        return x.durum === 'tamam' ? { ...x, tur: 'dwg' } : x;
+      }
+      return pdf ? PdfOku.oku(b) : Dxf.oku(b);
+    };
     try {
       ham = YEREL_SUNUCU ? await (await fetch('cizim', { method: 'POST', body: dosya, signal: benim.signal })).json() : await tarayicida();
     } catch (h) {
@@ -7255,20 +7441,47 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
       e('input', { id: 'kCatiEgim', type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', value: sayi(c.egim, 0), 'aria-describedby': 'kCatiEgimNot' }), e('span'),
       e('p', { class: 'aciklama', id: 'kCatiEgimNot' }, `%${sayi(Cati.EGIM_EN_COK, 0)}'e kadar (md. 44).`)));
     if (c.tur === 'besik') l.push(e('label', { class: 'k-hepsi' }, e('input', { type: 'checkbox', id: 'kCatiDik', checked: c.dik ? '' : null }), ' Mahya yola dik'));
+    if (c.tur === 'kirma' || c.tur === 'besik') l.push(e('div', { class: 'k-alan' }, e('label', { for: 'kCatiSacak' }, 'Saçak (m)'),
+      e('input', { id: 'kCatiSacak', type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', value: sayi(c.sacak), 'aria-describedby': 'kCatiSacakNot' }), e('span'),
+      e('p', { class: 'aciklama', id: 'kCatiSacakNot' }, `Planda yoksa en çok ${sayi(Cati.SACAK)} m (md. 46/1); çatı eğimi saçak ucundan ölçülür (md. 44/2).`)));
     const mh = ct ? `mahya saçaktan ${sayi(ct.mahya)} m` : '';
     const yazi = {
       duz: 'Düz: bina saçakta biter, çatı çizilmez.',
       teras: `Kullanılan teras çatı: çevresinde ${sayi(Cati.KORKULUK)} m korkuluk (md. 44). Çıkış merdiveni şemada yok.`,
-      kirma: `Kırma: her cepheden ${yuzde(c.egim)} eğimle${mh ? '; ' + mh : ''}.`,
-      besik: `Beşik: mahya yola ${c.dik ? 'dik' : 'koşut'}, iki yana ${yuzde(c.egim)}; yan cephelerde alın duvarı${mh ? '; ' + mh : ''}.`,
+      kirma: `Kırma: her cepheden ${yuzde(c.egim)} eğimle${c.sacak ? `, ${sayi(c.sacak)} m saçakla` : ', saçaksız'}${mh ? '; ' + mh : ''}.`,
+      besik: `Beşik: mahya yola ${c.dik ? 'dik' : 'koşut'}, iki yana ${yuzde(c.egim)}${c.sacak ? `, ${sayi(c.sacak)} m saçakla` : ', saçaksız'}; yan cephelerde alın duvarı${mh ? '; ' + mh : ''}.`,
       mansard: `Mansard: cephede ${Cati.MANSARD_ACI}°'lik ${sayi(Cati.MANSARD_H)} m dik kısım, üstü ${yuzde(c.egim)}${mh ? '; ' + mh : ''}.`,
     }[c.tur];
     l.push(e('p', { class: 'aciklama' }, yazi));
+    for (const u of sacakDenetimi(m0, ct)) l.push(u);
+    if (Cati.egik(c.tur) && m0 && m0.zSacak !== null) {
+      const T = catiTabani(m0), k = Cati.kullanim(T, c, catiYonu(m0)), A = H.alan(T);
+      l.push(e('p', { class: 'aciklama' }, `${c.tur === 'mansard' ? 'Mansard katında' : 'Çatı arasında'} çatı örtüsünün saçak seviyesinden yüksekliği ${sayi(Cati.KULLANIM_H)} m'yi aşan yer ${m2(k.alan)}, son kat tabanının (${m2(A)}) %${A ? Math.round(100 * k.alan / A) : 0}'i. Yönetmelik çatı arasında asgari yükseklik aramaz (md. 44/12); ${sayi(Cati.KULLANIM_H)} m kullanım kolaylığı için. Son katla birlikte kullanılacaksa son kat tavan döşemesi yapılmayabilir (md. 44/18).`));
+    }
+    if (c.tur === 'mansard') l.push(e('p', { class: 'aciklama' }, 'Mansardda dik kısım cepheden başlar; saçak alınmadı.'));
     if (c.tur === 'mansard') l.push(dikkat(`Mansardın ${Cati.MANSARD_ACI}°'lik dik kısmı %${sayi(Cati.EGIM_EN_COK, 0)} eğim sınırını aşar (md. 44); planda ya da plan notunda izin yoksa uygulanamaz.`));
     if (ct && ct.kesik) l.push(e('p', { class: 'aciklama' }, `Mahya saçaktan en çok ${sayi(Cati.MAHYA)} m (md. 44); aşan yer düz kesildi.`));
     if (Cati.egik(c.tur)) l.push(e('p', { class: 'aciklama' }, 'Çatı arası bağımsız bölüm olamaz; son katla bağlantılı piyes ve tesisat için kullanılır (md. 44).'));
     if (ct && ct.hata) l.push(dikkat('Çatının bazı yüzleri hesaplanamadı; 3B görünümde eksik olabilir.'));
     l.push(e('p', { class: 'aciklama' }, 'Yönetmelikte ayrık nizamda kırma, iki yanı bitişik binada ön ve arka cepheye beşik çatı (md. 44).'));
+    return l;
+  }
+  /* Saçak (md. 46): 0,60'ı aşan saçak yalnız bodrum hariç 2 katı geçmeyen ayrık binada ve saçak ucu parsel sınırına 2,00 m'den yaklaşmıyorsa
+     belediyenin kabulüyle 1,00 m'ye kadar; çıkmalı binada çıkmadan itibaren 0,50 m; saçak parselin dışına taşamaz */
+  function sacakDenetimi(m0, ct) {
+    const c = kGirdi.cati, l = [];
+    if (!m0 || !ct || !ct.sacak || !Cati.sacakli(c)) return l;
+    const B = kayit.birlesik[m0.bi] || kayit.birlesik[0], S = B.tam, E = ct.sacak;
+    const kenara = (q, h) => h.reduce((x, a, i) => Math.min(x, H.parcada(q, a, h[(i + 1) % h.length])[1]), Infinity);
+    const disari = E.some(q => !H.icinde(q, S)), uzaklik = Math.min(...E.map(q => kenara(q, S)), ...S.map(q => kenara(q, E)));
+    if (disari) l.push(dikkat(`Saçak ucu parsel sınırını aşıyor; saçak parselin içinde kalmalı.`));
+    if (c.sacak > Cati.SACAK + 1e-9) {
+      const ayrik = Cevre.duzenTuru(kayit.plan.karar[0] && kayit.plan.karar[0].duzen) === 'ayrik', katSay = m0.dizi.kat.filter(k => k.tur !== 'bodrum').length;
+      if (ayrik && katSay <= 2 && uzaklik >= Cati.SACAK_PARSEL - 1e-9 && !disari) l.push(e('p', { class: 'aciklama' }, `${sayi(Cati.SACAK)} m'yi aşan saçak (en çok ${sayi(Cati.SACAK_EN_COK)} m) belediyenin kabulüne bağlı (md. 46/3); saçak ucu parsel sınırına en az ${sayi(uzaklik)} m.`));
+      else l.push(dikkat(`${sayi(Cati.SACAK)} m'yi aşan saçak yalnız bodrum hariç 2 katı geçmeyen ayrık binada, saçak ucu parsel sınırına ${sayi(Cati.SACAK_PARSEL)} m'den yaklaşmıyorsa belediyenin kabulüyle ${sayi(Cati.SACAK_EN_COK)} m'ye kadar yapılabilir (md. 46/3). Burada: ${ayrik ? 'ayrık' : 'ayrık değil'}, ${katSay} kat, saçak ucu sınıra ${sayi(uzaklik)} m.`));
+    }
+    const son = m0.cikma && m0.cikma[m0.cikma.length - 1];
+    if (son && son.tasan > 0.01 && c.sacak > Cati.SACAK_CIKMA + 1e-9) l.push(dikkat(`En üst katta çıkma var: saçak çıkmadan itibaren en çok ${sayi(Cati.SACAK_CIKMA)} m (md. 46/2).`));
     return l;
   }
   /* Değişiklik, odağın yeri belli olduktan sonra işlenir (Sekme ile geçerken odak yeni kutuda kalsın) */
@@ -7289,6 +7502,10 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
       const v = ondalik(x.value.replace('%', ''));
       if (v !== null && v >= 5 && v <= Cati.EGIM_EN_COK) { kGirdi.cati = Cati.duzelt({ ...kGirdi.cati, egim: v }); tamam = true; }
     } else if (x.id === 'kCatiDik') { kGirdi.cati = Cati.duzelt({ ...kGirdi.cati, dik: x.checked }); tamam = true; }
+    else if (x.id === 'kCatiSacak') {
+      const v = ondalik(x.value);
+      if (v !== null && v >= 0 && v <= Cati.SACAK_EN_COK) { kGirdi.cati = Cati.duzelt({ ...kGirdi.cati, sacak: v }); tamam = true; }
+    }
     else if (/^kSifir\d+$/.test(x.id)) {
       const i = x.id.slice(6), v = ondalik(x.value);
       if (!x.value.trim()) { delete kGirdi.sifir[i]; tamam = true; } else if (v !== null && Math.abs(v) < 10000) { kGirdi.sifir[i] = v; tamam = true; }
@@ -7454,8 +7671,8 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
         for (const [a, b] of [[t0, Math.min(t1, t0 + 0.2)], [Math.max(t0, t1 - 0.2), t1]]) c.push(`<rect class="k-korkuluk" x="${f(X(a))}" y="${f(Z(zt + Cati.KORKULUK))}" width="${f((b - a) * s)}" height="${f(Cati.KORKULUK * s)}"/>`);
         catiYazi.push({ x: X(t1) + 12, y: Z(zt + Cati.KORKULUK), metin: `korkuluk ${sayi(Cati.KORKULUK)}`, bas: 'start' });
       } else if (Cati.egik(cT)) {
-        const hc = Cati.yukseklikIslevi(catiTabani(m), kGirdi.cati, catiYonu(m));
-        for (const [t0, t1] of son) {
+        const hc = Cati.yukseklikIslevi(catiTabani(m), kGirdi.cati, catiYonu(m)), ust = Cati.catiTabani(catiTabani(m), kGirdi.cati);
+        for (const [t0, t1] of ust === catiTabani(m) ? son : Arazi.icAraliklar(D.a, D.b, ust)) {      // saçaklıysa çatı cepheden saçak kadar taşar
           const n = Math.max(2, Math.ceil((t1 - t0) / 0.05)), l = [];
           for (let i = 0; i <= n; i++) { const tt = t0 + (t1 - t0) * i / n; l.push([tt, zt + hc(H.kay(D.a, ks.u, tt))]); }
           const yalin = l.filter((p, i) => i === 0 || i === l.length - 1 || Math.abs((l[i + 1][1] - p[1]) * (p[0] - l[i - 1][0]) - (p[1] - l[i - 1][1]) * (l[i + 1][0] - p[0])) > 1e-7);
@@ -7658,8 +7875,36 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
         `<svg viewBox="0 0 ${f(w)} ${f(h)}" role="img" aria-label="${kacis(k0.ad)}, şematik plan">${sek.join('')}</svg><p class="k-plan-not">Taban ${m2(tA)}${ozel ? ', bu kata özel' : ''}. ${kacis(not.join(' '))}</p></figure>`;
     });
     if (kPlanKat !== null) return katDuzenCiz({ kut, B, w, h, yb, f, px, yol, ortak, kom, D });
-    kPlanlar.innerHTML = `<div class="k-plan-ust"><span class="k-lejant"><i class="p-acik"></i>açık cephe</span><span class="k-lejant"><i class="p-yari"></i>kısmen toprakta (bodrumda 1,00 m'ye kadar)</span><span class="k-lejant"><i class="p-bir"></i>bodrumda 1,00 m'den çok</span><span class="k-lejant"><i class="p-gomulu"></i>tamamen toprakta</span><span class="k-lejant"><i class="p-bilinmiyor"></i>zemin kotu yok</span>${kom.length ? '<span class="k-lejant"><i class="p-komsu-kutle"></i>komşu, o kotta (planından, yaklaşık)</span>' : ''}<span class="k-lejant"><i class="p-kesit"></i>${D.ad}-${D.ad} kesit çizgisi</span></div>` +
-      `<div class="k-plan-izgara">${kartlar.reverse().join('')}</div>`;
+    /* çatı arası (kırma, beşik), çatı katı (mansard) ya da çatı terası: son katın tabanı, saçak ucu, mahya ve kırma çizgileri, kullanılabilir yer (1,80 m üstü) */
+    const cc = kGirdi.cati, catiKarti = (() => {
+      if (cc.tur === 'duz') return '';
+      const sek = [ortak], m0 = kut[0], d0 = m0.dizi;
+      let alan = 0, kul = 0, sacakVar = false;
+      for (const m of kut) {
+        const T = catiTabani(m), ct = catiSonucu(m), zt = m.zSacak;
+        alan += H.alan(T);
+        sek.push(`<path class="p-cati-taban" d="${yol([T])}"/>`);
+        if (cc.tur === 'teras') { sek.push(`<path class="p-korkuluk" d="${yol([T])}"/>`); continue; }
+        const k = Cati.kullanim(T, cc, catiYonu(m));
+        kul += k.alan;
+        if (k.parca.length) sek.push(`<path class="p-kullanim" d="${yol(k.parca)}"/>`);
+        if (ct.sacak) { sek.push(`<path class="p-sacak" d="${yol([ct.sacak])}"/>`); sacakVar = true; }
+        const cz = ct.cizgi.filter(([a, b]) => !(Math.abs(a[2] - zt) < 1e-3 && Math.abs(b[2] - zt) < 1e-3)).map(([a, b]) => `M${P(a)}L${P(b)}`).join('');
+        if (cz) sek.push(`<path class="p-cati-cizgi" d="${cz}"/>`);
+      }
+      const [ax, ay] = px(D.a), [bx, by] = px(D.b);
+      sek.push(`<path class="p-kesit" d="M${f(ax)} ${f(ay)}L${f(bx)} ${f(by)}"/>`);
+      sek.push(`<path class="p-olcek" d="M${f(yb)} ${f(h - yb)}h5M${f(yb)} ${f(h - yb * 1.4)}v${f(yb * 0.8)}M${f(yb + 5)} ${f(h - yb * 1.4)}v${f(yb * 0.8)}"/><text font-size="${f(yb * 0.9)}" x="${f(yb + 5.6)}" y="${f(h - yb)}" style="text-anchor:start">5 m</text>`);
+      const baslik = cc.tur === 'mansard' ? 'Çatı katı (mansard)' : cc.tur === 'teras' ? 'Çatı terası' : 'Çatı arası', ct0 = catiSonucu(m0);
+      const alt = cc.tur === 'teras' ? `saçak seviyesi ${Kat.isaretli(d0.sacak)} (${sayi(m0.zSacak)}), korkuluk ${sayi(Cati.KORKULUK)} m` : `saçak seviyesi ${Kat.isaretli(d0.sacak)} (${sayi(m0.zSacak)}), mahya ${Kat.isaretli(d0.sacak + ct0.mahya)} (${sayi(m0.zSacak + ct0.mahya)})`;
+      const not = cc.tur === 'teras' ? `Teras ${m2(alan)}; çevresinde ${sayi(Cati.KORKULUK)} m korkuluk (md. 44/10).`
+        : `Yüksekliği ${sayi(Cati.KULLANIM_H)} m'yi aşan yer ${m2(kul)}, son kat tabanının (${m2(alan)}) %${alan ? Math.round(100 * kul / alan) : 0}'i (yönetmelik asgari yükseklik aramaz, md. 44/12).${sacakVar ? ` Saçak ${sayi(cc.sacak)} m, kesikli çizgi.` : ''} Bağımsız bölüm olmaz; son katla bağlantılı piyes ve tesisat (md. 44/11).`;
+      return `<figure class="k-plan k-plan-cati"><figcaption><b>${kacis(baslik)}</b><span>${kacis(alt)}</span></figcaption><svg viewBox="0 0 ${f(w)} ${f(h)}" role="img" aria-label="${kacis(baslik)}, şematik plan">${sek.join('')}</svg><p class="k-plan-not">${kacis(not)}</p></figure>`;
+    })();
+    const bodSay = kGirdi.bodrum.length, egikCati = Cati.egik(cc.tur);
+    kPlanlar.innerHTML = `<div class="k-plan-ust"><span class="k-lejant"><i class="p-acik"></i>açık cephe</span><span class="k-lejant"><i class="p-yari"></i>kısmen toprakta (bodrumda 1,00 m'ye kadar)</span><span class="k-lejant"><i class="p-bir"></i>bodrumda 1,00 m'den çok</span><span class="k-lejant"><i class="p-gomulu"></i>tamamen toprakta</span><span class="k-lejant"><i class="p-bilinmiyor"></i>zemin kotu yok</span>${kom.length ? '<span class="k-lejant"><i class="p-komsu-kutle"></i>komşu, o kotta (planından, yaklaşık)</span>' : ''}<span class="k-lejant"><i class="p-kesit"></i>${D.ad}-${D.ad} kesit çizgisi</span>${egikCati ? `<span class="k-lejant"><i class="p-kullanim"></i>çatı arasında ${sayi(Cati.KULLANIM_H)} m'den yüksek</span>` : ''}${egikCati && Cati.sacakli(cc) ? '<span class="k-lejant"><i class="p-sacak"></i>saçak ucu</span>' : ''}` +
+      `<span class="k-plan-bodrum">Bodrum kat: ${bodSay} <button type="button" class="d" data-pb="ekle">+ ekle</button>${bodSay ? '<button type="button" class="d" data-pb="sil">− kaldır</button>' : ''}</span></div>` +
+      `<div class="k-plan-izgara">${catiKarti}${kartlar.reverse().join('')}</div>`;
   }
 
   /* Bir katın planı büyük: tabanı sürüklenir (gövde, kenar, köşe), kenara çift tıklayınca köşe, seçili köşe kaldırılır. Oturum sınırı mavi kesikli, binanın tabanı ince kesikli */
@@ -7774,6 +8019,13 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
     tutBitir(T);
   });
   kPlanlar.addEventListener('click', o => {
+    const pb = o.target.closest('[data-pb]');
+    if (pb && kGirdi) {                                                       // bodrum kat ekle ya da en alttakini kaldır
+      if (pb.dataset.pb === 'ekle' && kGirdi.bodrum.length < 10) kGirdi.bodrum.push(kGirdi.bodrum.length ? kGirdi.bodrum[kGirdi.bodrum.length - 1] : 3);
+      else if (pb.dataset.pb === 'sil' && kGirdi.bodrum.length) kGirdi.bodrum.pop();
+      katYenile();
+      return;
+    }
     const b = o.target.closest('[data-pd]');
     if (!b) return;
     const ne = b.dataset.pd, kut = kM.kutle.filter(m => m.z0 !== null && m.dizi && m.dizi.kat.length);
@@ -7803,7 +8055,9 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
       sifir: { hesaplanan: r(m.sifir.kot), kullanilan: r(m.z0), elle: m.sifirElle, yontem: m.sifir.yontem, yol: m.sifir.yol, adim: m.sifir.adim, uyari: m.sifir.uyari },
       katlar: m.dizi.kat.map((k, j) => { const F = m.katTaban ? m.katTaban[j] : m.taban[0]; return { ad: k.ad, tur: k.tur, yukseklik: r(k.yukseklik), doseme: r(k.doseme), mutlak: r(k.mutlak), taban: { alan: r(H.alan(F)), ozel: F !== m.taban[0], sinir: F.map(q => q.map(v => Math.round(v * 1000) / 1000)) } }; }),
       sacak: r(m.zSacak), H: r(m.dizi.H), yapi: r(m.dizi.yapi), uyari: m.dizi.uyari,
-      cati: (ct => ({ tur: kGirdi.cati.tur, egim: Cati.egik(kGirdi.cati.tur) ? kGirdi.cati.egim : null, mahyaYolaDik: kGirdi.cati.tur === 'besik' ? kGirdi.cati.dik : null, yukseklik: m.zSacak === null ? null : r(ct.mahya), mahya: m.zSacak === null || !ct.tepe ? null : r(ct.tepe[2]) }))(catiSonucu(m)) })) };
+      cati: (ct => ({ tur: kGirdi.cati.tur, egim: Cati.egik(kGirdi.cati.tur) ? kGirdi.cati.egim : null, mahyaYolaDik: kGirdi.cati.tur === 'besik' ? kGirdi.cati.dik : null,
+        sacak: Cati.sacakli(kGirdi.cati) ? kGirdi.cati.sacak : null, yukseklik: m.zSacak === null ? null : r(ct.mahya), mahya: m.zSacak === null || !ct.tepe ? null : r(ct.tepe[2]),
+        kullanilabilir: Cati.egik(kGirdi.cati.tur) ? { esik: Cati.KULLANIM_H, alan: r(Cati.kullanim(catiTabani(m), kGirdi.cati, catiYonu(m)).alan) } : null }))(catiSonucu(m)) })) };
   }
 
   /* Görünüm ve kesit düğmeleri */
@@ -7906,11 +8160,11 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
   try { const s = JSON.parse(sessionStorage.getItem(SAKLI)); if (s && s.es && s.kilit) cizim = s; } catch { /* saklanan yok ya da okunmuyor */ }
   window.addEventListener('hashchange', adrestenOku);
   if (!YEREL_SUNUCU) {
-    const tur = DOSYADAN ? 'DXF' : 'DXF, PDF';
+    const tur = DOSYADAN ? 'DXF' : 'DWG, DXF, PDF';
     document.body.classList.add('sunucusuz');
     document.body.classList.toggle('dosyadan', DOSYADAN);
-    $('dosya').accept = DOSYADAN ? '.dxf' : '.dxf,.pdf';
-    $('cizimAc').title = `${DOSYADAN ? 'DXF' : 'DXF ya da PDF'}; sayfanın üstüne de bırakabilirsin`;
+    $('dosya').accept = DOSYADAN ? '.dxf' : '.dwg,.dxf,.pdf';
+    $('cizimAc').title = `${DOSYADAN ? 'DXF' : 'DWG, DXF ya da PDF'}; sayfanın üstüne de bırakabilirsin`;
     $('bos').textContent = `Mahalle, ada ve parsel numarasını yaz; birden çok parseli 32-34 gibi ayır. Ya da çizimini aç (${tur}): sınır çizimden alınır; parsel Üsküdar dışındaysa ya da çizimde ada ve parsel yoksa değerleri elle girersin.`;
   }
   mahalleleriAl();
