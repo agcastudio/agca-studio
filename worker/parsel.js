@@ -5,11 +5,14 @@
 // 2) Kayıtlar: stüdyonun tek hesabı. İlk giriş şifreyi belirler (/duzentakip/ gibi); şifre tarayıcıda PBKDF2 ile anahtara çevrilir, buraya anahtarın
 //    tuzlu özeti yazılır. Kayıt türleri: onay (mimar onayı ve onaylanan bina), kat (kat girdisi, katlara özel taban, çatı), ayar (90° / Serbest).
 //    Her kayıt {tur, anahtar, govde, zaman}; zamanı yeni olan kazanır. SQLite destekli tek Durable Object (ParselStore); üçüncü taraf servis yok.
-//    Yerel sayfa (127.0.0.1:8745) da aynı kayıtları kullanır: o köken için CORS açık.
+//    Yerel sayfa (127.0.0.1:8745) da aynı kayıtları kullanır: o köken için CORS açık. Tür plan: kat planı aşamasının girdileri (hisse, talep, ajan kararları).
+// 3) Ajanlar (ajan.js): GET /ajan durum (anahtar var mı, bugünkü harcama), POST /ajan {ajan, girdi}: Claude'a sorar. Yalnız girişliyken; günlük bütçe
+//    AJAN_GUNLUK_DOLAR (varsayılan 5 $), harcama bu Durable Object'te gün gün tutulur. Anahtar Cloudflare'de gizli değişken: ANTHROPIC_API_KEY.
+import { ajanCagir, AJAN_ADLARI } from './ajan.js';
 const ON_EK = '/api/parsel';
 const PLAN_DOSYA = 'https://cbs.uskudar.bel.tr/eharitafiles/';
 const KOKENLER = new Set(['https://agca.studio', 'https://www.agca.studio', 'http://127.0.0.1:8745', 'http://localhost:8745']);
-const TURLER = new Set(['onay', 'kat', 'ayar']);
+const TURLER = new Set(['onay', 'kat', 'ayar', 'plan']);
 const EN_COK_GOVDE = 300000, EN_COK_ISTEK = 4000000, EN_COK_KAYIT = 600, EN_COK_TOPLAM = 20000, EN_COK_OTURUM = 20, EN_COK_PDF = 30 * 1024 * 1024;
 const GIRIS_PENCERE = 15 * 60 * 1000, GIRIS_EN_COK = 12, OTURUM_GUN = 400;
 
@@ -98,6 +101,7 @@ export class ParselStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS deneme (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, ilk_ms INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS kayit (tur TEXT NOT NULL, anahtar TEXT NOT NULL, govde TEXT, zaman INTEGER NOT NULL, rev INTEGER NOT NULL, PRIMARY KEY (tur, anahtar))');
     this.sql.exec('CREATE INDEX IF NOT EXISTS kayit_rev ON kayit (rev)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS harcama (gun TEXT PRIMARY KEY, dolar REAL NOT NULL, istek INTEGER NOT NULL)');
     this.hazir = true;
   }
   meta(k) { const r = this.sql.exec('SELECT v FROM meta WHERE k = ?', k).toArray(); return r.length ? r[0].v : null; }
@@ -105,6 +109,11 @@ export class ParselStore {
   rev() { return Number(this.meta('rev') || 0); }
   yeniRev() { const r = this.rev() + 1; this.metaYaz('rev', String(r)); return r; }
   sifreVar() { return !!this.meta('sifre_ozet'); }
+  ajanDurum() {
+    const gun = simdi().slice(0, 10), r = this.sql.exec('SELECT dolar, istek FROM harcama WHERE gun = ?', gun).toArray();
+    return { anahtar: !!this.env.ANTHROPIC_API_KEY, gunluk: Number(this.env.AJAN_GUNLUK_DOLAR) || 5, harcanan: r.length ? Math.round(r[0].dolar * 1e4) / 1e4 : 0, istek: r.length ? r[0].istek : 0, gun };
+  }
+  harca(dolar) { this.sql.exec('INSERT INTO harcama (gun, dolar, istek) VALUES (?, ?, 1) ON CONFLICT(gun) DO UPDATE SET dolar = dolar + excluded.dolar, istek = istek + 1', simdi().slice(0, 10), Number(dolar) || 0); }
   async sifreYaz(anahtar) {
     const tuz = onaltilik(crypto.getRandomValues(new Uint8Array(16)));
     this.metaYaz('sifre_tuz', tuz); this.metaYaz('sifre_ozet', await sha256(tuz + ':' + anahtar)); this.metaYaz('sifre_zaman', simdi());
@@ -194,6 +203,17 @@ export class ParselStore {
       await this.sifreYaz(b.yeni);
       this.sql.exec('DELETE FROM oturum');
       return json({ jeton: await this.yeniOturum(o.cihaz), zaman: simdi() });
+    }
+    if (yol === '/ajan' && yontem === 'GET') return json(this.ajanDurum());
+    if (yol === '/ajan' && yontem === 'POST') {
+      const b = await this.jsonOku(request), d = this.ajanDurum();
+      if (!AJAN_ADLARI.includes(b.ajan)) return hata(400, 'ajan', 'Böyle bir ajan yok.');
+      if (d.harcanan >= d.gunluk) return hata(429, 'butce', `Bugünkü ajan bütçesi (${d.gunluk} $) doldu; yarın yeniden dene ya da AJAN_GUNLUK_DOLAR'ı artır.`);
+      try {
+        const r = await ajanCagir(this.env, b.ajan, b.girdi);
+        this.harca(r.kullanim.dolar);
+        return json({ ...r, durum: this.ajanDurum() });
+      } catch (e) { if (e && e.kullanim) this.harca(e.kullanim.dolar); throw e; }
     }
     if (yol === '/kayit' && yontem === 'GET') {
       const rev = Math.max(0, Number(url.searchParams.get('rev')) || 0);

@@ -276,6 +276,42 @@ svg .y-kose { fill: #4c5d7d; }
 .k-kaldirim input:focus-visible { outline: 2px solid var(--ozalit); outline-offset: 1px; }
 /* ikinci sayfa: görünüm, katlar, kesit, kat planları */
 .k-gorunum { position: absolute; top: 10px; left: 10px; display: flex; z-index: 1; }
+/* Kat planı (üçüncü sayfa) */
+.p-katlar { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 4px; z-index: 1; max-width: calc(100% - 140px); }
+.p-katlar button[aria-pressed=true] { border-color: var(--ozalit); background: var(--ozalit-acik); color: var(--ozalit); }
+#pCizim { cursor: default; }
+#pUyariSay:not(:empty) { margin-left: 6px; padding: 0 6px; background: var(--uyari-zemin); color: var(--uyari); font-size: 13.5px; }
+.pl-parsel { fill: none; stroke: #8c8c8c; stroke-width: 1; stroke-dasharray: 6 3; vector-effect: non-scaling-stroke; }
+.pl-kat { fill: #fff; stroke: var(--murekkep); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.pl-daire { fill: #dce7f5; stroke: var(--ozalit); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pl-daire.pl-mut { fill: #f6e3cf; stroke: #9a5a12; }
+.pl-daire.pl-gecici { fill: #f3f3f1; stroke: #b5b5b5; stroke-dasharray: 4 3; }
+.pl-koridor { fill: #ecece7; stroke: #9a9a92; stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.pl-giris { fill: #fff3c4; stroke: #a08000; stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.pl-cekirdek { fill: #dcdcd6; stroke: #333; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.pl-merdiven, .pl-asansor { fill: #c6c6bf; stroke: #333; stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.pl-asansor-x { fill: none; stroke: #333; stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+.pl-aks { fill: none; stroke: #b03a2e; stroke-width: 0.7; stroke-dasharray: 10 3 2 3; vector-effect: non-scaling-stroke; }
+.pl-kolon { fill: #1a1a1a; }
+.pl-perde { fill: #555; stroke: #1a1a1a; stroke-width: 0.5; vector-effect: non-scaling-stroke; }
+.pl-yazi, .pl-yazi2, .pl-aks-ad, .pl-giris-yazi { text-anchor: middle; dominant-baseline: middle; fill: var(--murekkep); paint-order: stroke; stroke: #fff; stroke-width: 0.12; stroke-linejoin: round; }
+.pl-yazi, .pl-giris-yazi { font-weight: 600; }
+.pl-yazi2 { fill: var(--ikincil); }
+.pl-aks-ad { fill: #b03a2e; }
+.pl-giris-yazi { fill: #7a6000; }
+.p-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 8px 0; }
+.p-alan, .p-metin { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.p-metin { margin: 8px 0; }
+.p-alan input, .p-alan select { width: 100%; }
+.p-metin textarea { width: 100%; resize: vertical; font: 12.5px/1.4 ui-monospace, Consolas, monospace; }
+.p-satir { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.p-tablo { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 8px 0; }
+.p-tablo th, .p-tablo td { padding: 2px 4px; border-bottom: 1px solid var(--cizgi); text-align: left; }
+.p-tablo .sag { text-align: right; font-variant-numeric: tabular-nums; }
+.p-tablo .p-fark { color: var(--uyari); font-weight: 600; }
+.p-ajan-cikti { font-size: 13px; }
+.p-ajan-cikti ul { margin: 2px 0 6px 18px; padding: 0; }
+.p-kutu { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; }
 .k-gorunum .d + .d { margin-left: -1px; }
 .k-gorunum .d[aria-pressed=true] { background: var(--ozalit); border-color: var(--ozalit); color: #fff; }
 .k-kesit-ayar { position: absolute; left: 10px; bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 6px 8px; background: rgba(255, 255, 255, .92); font-size: 13.5px; color: var(--ikincil); }
@@ -425,7 +461,7 @@ svg .k-baslik { font: 600 15px var(--baslik); fill: var(--murekkep); }
   </form>
   <button type="button" class="d" id="cizimAc" title="DWG, DXF ya da PDF; sayfanın üstüne de bırakabilirsin">Çizim aç</button>
   <input type="file" id="dosya" accept=".dwg,.dxf,.pdf" hidden>
-  <nav class="asama" id="asama" aria-label="Aşamalar" hidden><button type="button" id="asama1" aria-current="step">1 Parsel</button><button type="button" id="asama2" disabled>2 Kütle ve yol</button></nav>
+  <nav class="asama" id="asama" aria-label="Aşamalar" hidden><button type="button" id="asama1" aria-current="step">1 Parsel</button><button type="button" id="asama2" disabled>2 Kütle ve yol</button><button type="button" id="asama3" disabled>3 Kat planı</button></nav>
   <button type="button" class="d depo-ac" id="depoAc" aria-haspopup="dialog">Kayıtlar</button>
   <p class="durum" id="durum" role="status"></p>
 </header>
@@ -461,6 +497,18 @@ svg .k-baslik { font: 600 15px var(--baslik); fill: var(--murekkep); }
     <p class="alt" id="kAlt"></p>
   </section>
   <aside class="bilgi" id="kBilgi" aria-label="Kütle ve yol bilgileri" hidden></aside>
+</main>
+
+<main class="is acik" id="plan" hidden>
+  <section class="pafta" aria-label="Kat planı">
+    <div class="cizim" id="pKutu">
+      <svg id="pCizim" role="img" aria-label="Leke kat planı"></svg>
+      <div class="p-katlar" id="pKatlar" role="group" aria-label="Kat"></div>
+      <div class="sag-ust"><button type="button" class="d" id="pBilgiAc" aria-expanded="true" aria-controls="pBilgi">Bilgiler<span id="pUyariSay"></span></button></div>
+    </div>
+    <p class="alt" id="pAlt"></p>
+  </section>
+  <aside class="bilgi" id="pBilgi" aria-label="Kat planı bilgileri"></aside>
 </main>
 
 <dialog class="depo" id="depo" aria-labelledby="depoBaslik"></dialog>
@@ -4591,6 +4639,807 @@ const PdfOku = (() => {
 
   return { oku, yukle };
 })();
+/* Hisse ve talep: maliklerin arsa paylarından daire programı (toplam daire, katta daire, her dairenin hedef alanı).
+   Kentsel dönüşümde her eski daire yeni binada payına göre alan alır; müteahhidin payı kalan alandan. Hesap katların brüt tabanına dayanır:
+   her kattan ortak alan (çekirdek, kat holü) düşülür, kalan satılabilir alandır. Ajan (Claude) talepleri yorumlayıp yerleşimi ve biçimi seçebilir;
+   alanları her zaman bu hesap verir. Alanlar m², brüt (duvarlar dahil). */
+const Program = (() => {
+  const ORTAK = 25;              // katta ortak alan varsayımı (m²): çift kollu merdiven, asansör, kat holü; leke planı çekirdeği çizince gerçeği gelir
+  const EN_AZ = 45;              // bundan küçük artık ayrı daire olmaz (m²), o kattaki dairelere dağılır
+  const EN_COK = 4;              // katta en çok daire (varsayım)
+
+  /* Pay yazısı: "67/1533", "67", "%4,37", "0,0437" → {pay, payda} (payda yoksa null) */
+  function payOku(s) {
+    const t = String(s ?? '').trim().replace(/\s/g, '');
+    let m = t.match(/^(\d+(?:[.,]\d+)?)\/(\d+(?:[.,]\d+)?)$/);
+    if (m) return { pay: sayi(m[1]), payda: sayi(m[2]) };
+    m = t.match(/^%(\d+(?:[.,]\d+)?)$/) || t.match(/^(\d+(?:[.,]\d+)?)%$/);
+    if (m) return { pay: sayi(m[1]), payda: 100 };
+    m = t.match(/^\d+(?:[.,]\d+)?$/);
+    return m ? { pay: sayi(t), payda: null } : null;
+  }
+  const sayi = s => parseFloat(String(s).replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+
+  /* Yapıştırılan tablo (Excel'den sekmeli, noktalı virgüllü ya da boşluklu): her satırda daire no ile pay; başlık, boş ve TOPLAM satırı atlanır.
+     Yatay tablo (ilk satır numaralar, ikinci satır paylar) da okunur. Sonuç: {hisse: [{no, pay, payda}], uyari} */
+  function hisseOku(metin) {
+    const satir = String(metin || '').split(/\r?\n/).map(s => s.split(/\t|;|\s{2,}|,(?=\s)/).map(x => x.trim()).filter(x => x !== ''));
+    const uyari = [];
+    let l = satir.flatMap(h => {
+      if (h.length < 2 || /toplam/i.test(h[0])) return [];
+      const no = h[0].replace(/^(daire|d\.?|no)\s*/i, ''), p = payOku(h[h.length - 1]);
+      return /^\d+[a-z]?$/i.test(no) && p ? [{ no, ...p }] : [];
+    });
+    if (l.length < 2 && satir.length >= 2) {                                // yatay: "Daire No | 1 | 2 …" ve "Daire Hisse Payı | 67/1533 | …"
+      const a = satir.find(h => h.length > 2 && h.slice(1).every(x => /^\d+[a-z]?$/i.test(x) || /toplam/i.test(x))), b = a && satir[satir.indexOf(a) + 1];
+      if (a && b) l = a.slice(1).flatMap((no, i) => { const p = payOku(b[i + 1]); return /toplam/i.test(no) || !p ? [] : [{ no, ...p }]; });
+    }
+    const paydalar = [...new Set(l.map(h => h.payda).filter(Boolean))];
+    if (paydalar.length > 1) uyari.push(`Paydalar farklı (${paydalar.join(', ')}); paylar oranlarıyla kullanıldı.`);
+    if (l.length && l.every(h => h.payda === null)) uyari.push('Payda yazılmamış; paylar toplamlarına oranla kullanıldı.');
+    const nolar = l.map(h => h.no), cift = nolar.filter((n, i) => nolar.indexOf(n) !== i);
+    if (cift.length) uyari.push(`Aynı numara birden çok kez: ${[...new Set(cift)].join(', ')}.`);
+    return { hisse: l, uyari };
+  }
+
+  /* Her payın oranı (toplamı 1). Paydası olanlar pay/payda; paydalar toplamı aşıyorsa ya da yoksa toplama oranlanır */
+  function oranlar(hisse) {
+    const o = hisse.map(h => h.payda ? h.pay / h.payda : h.pay), t = o.reduce((a, b) => a + b, 0);
+    const tamMi = hisse.every(h => h.payda) && Math.abs(t - 1) < 1e-6;
+    return o.map(x => (tamMi || t <= 0 ? x : x / t));
+  }
+
+  /* Program. hisse: [{no, pay, payda}]; katlar: [{ad, brut}] (dairenin girdiği katlar, aşağıdan yukarı); secenek:
+       ortak: katta ortak alan (m²; sayı ya da kat sırasına göre dizi); muteahhit: müteahhidin satılabilir alandaki payı (0–1);
+       hedef: 'oran' (malikler kalan alanı payla paylaşır) | 'm2' (pay × katsayi m²; payın kendisi eski m² ise katsayi 1); katsayi;
+       enCok: katta en çok daire; enAz: ayrı daire olacak en küçük artık; yerlesim: {malik no: kat sırası} (ajanın ya da senin zorladığın kat).
+     Sonuç: {daireler: [{id, tur: 'malik' | 'muteahhit', no, oran, hedef, kat, alan, fark}], katlar: [{ad, brut, ortak, satilabilir, daireler: [id], dolu}],
+       ozet: {daire, malik, muteahhit, satilabilir, malikAlan, muteahhitAlan, katBasina}, uyari} */
+  function kur({ hisse = [], katlar = [], ortak = ORTAK, muteahhit = 0, hedef = 'oran', katsayi = 1, enCok = EN_COK, enAz = EN_AZ, yerlesim = {} } = {}) {
+    const uyari = [], K = katlar.map((k, i) => { const o = Array.isArray(ortak) ? (ortak[i] ?? ORTAK) : ortak; return { ad: k.ad, brut: k.brut, ortak: o, satilabilir: Math.max(0, k.brut - o), daireler: [], dolu: 0 }; });
+    const S = K.reduce((t, k) => t + k.satilabilir, 0);
+    if (!hisse.length || !K.length || S <= 0) return { daireler: [], katlar: K, ozet: { daire: 0, malik: 0, muteahhit: 0, satilabilir: S, malikAlan: 0, muteahhitAlan: 0, katBasina: K.map(() => 0) }, uyari: [!hisse.length ? 'Hisse tablosu yok.' : 'Satılabilir alan yok: katları ve ortak alanı denetle.'] };
+    const o = oranlar(hisse), m = Math.min(1, Math.max(0, muteahhit));
+    let hedefler = hedef === 'm2' ? hisse.map(h => h.pay * katsayi) : o.map(x => x * S * (1 - m));
+    const toplam = hedefler.reduce((a, b) => a + b, 0);
+    if (toplam > S * (1 - m) + 0.01) {                                      // malikler alana sığmıyor: oranla küçülür
+      const k = S * (1 - m) / toplam;
+      uyari.push(`Maliklerin istediği ${tam(toplam)} m², satılabilir alanın${m ? ` müteahhit payı düşülünce kalan` : ''} ${tam(S * (1 - m))} m²'sini aşıyor; daireler %${tam((1 - k) * 100)} küçültüldü.`);
+      hedefler = hedefler.map(x => x * k);
+    }
+    const D = hisse.map((h, i) => ({ id: `D${h.no}`, tur: 'malik', no: h.no, oran: o[i], hedef: hedefler[i], kat: null, alan: null, fark: null }));
+    /* Yerleşim: önce zorlananlar, sonra büyükten küçüğe en boş (kalan yeri en çok) kata; katta enCok daire */
+    const kalan = k => K[k].satilabilir - K[k].dolu, koy = (d, k) => { d.kat = k; K[k].daireler.push(d.id); K[k].dolu += d.hedef; };
+    for (const d of D) { const k = yerlesim[d.no]; if (Number.isInteger(k) && K[k]) koy(d, k); }
+    for (const d of [...D].filter(d => d.kat === null).sort((a, b) => b.hedef - a.hedef)) {
+      const adaylar = K.map((_, k) => k).filter(k => K[k].daireler.length < enCok);
+      const k = (adaylar.length ? adaylar : K.map((_, k) => k)).reduce((e, k) => (kalan(k) > kalan(e) + 1e-9 ? k : e));
+      koy(d, k);
+    }
+    /* Dengeleme: katlar arasında daire taşıma ve değiş tokuşu; her katta malik dairelerinin toplamı katın payına (satılabilir × (1 − müteahhit))
+       yaklaşsın (farkların kareleri toplamı küçülür), katta en çok enCok, zorlananlar yerinde. Yalnız "en boş kata" kuralı sayı sınırıyla bir katı eksik
+       bırakabiliyor; artan malike dağılınca daire payından büyük çıkıyordu */
+    const zorlu = new Set(D.filter(d => Number.isInteger(yerlesim[d.no]) && K[yerlesim[d.no]]).map(d => d.id)), oyna = D.filter(d => !zorlu.has(d.id));
+    const pay = k => K[k].satilabilir * (1 - m), kare = (k, x) => (K[k].dolu + x - pay(k)) ** 2;
+    const tasi = (d, k) => { const a = d.kat; K[a].daireler.splice(K[a].daireler.indexOf(d.id), 1); K[a].dolu -= d.hedef; koy(d, k); };
+    for (let tur = 0, iyilesti = true; iyilesti && tur < 200; tur++) {
+      iyilesti = false;
+      for (const d of oyna) for (let k = 0; k < K.length; k++) {
+        const a = d.kat;
+        if (k === a) continue;
+        const once = kare(a, 0) + kare(k, 0);
+        if (K[k].daireler.length < enCok && kare(a, -d.hedef) + kare(k, d.hedef) < once - 1e-6) { tasi(d, k); iyilesti = true; continue; }
+        const e = oyna.filter(x => x.kat === k).reduce((en, x) => { const s = kare(a, x.hedef - d.hedef) + kare(k, d.hedef - x.hedef); return s < once - 1e-6 && (!en || s < en.s) ? { x, s } : en; }, null);
+        if (e) { tasi(d, k); tasi(e.x, a); iyilesti = true; }
+      }
+    }
+    for (const k of K) if (k.daireler.length > enCok) uyari.push(`${k.ad}: ${k.daireler.length} daire; katta en çok ${enCok} istenmişti.`);
+    /* Katta artan: enAz'dan büyükse müteahhit dairesi (katta daire sayısı aşılsa da: artan malike verilirse payından büyük çıkar), değilse o kattaki
+       dairelere oranla dağılır; taşan katta daireler oranla küçülür */
+    let mi = 0;
+    K.forEach((k, ki) => {
+      const art = k.satilabilir - k.dolu, burada = D.filter(d => d.kat === ki);
+      if (art >= enAz) {
+        const id = `M${++mi}`;
+        if (k.daireler.length >= enCok) uyari.push(`${k.ad}: müteahhit dairesiyle ${k.daireler.length + 1} daire oluyor (katta en çok ${enCok}).`);
+        D.push({ id, tur: 'muteahhit', no: null, oran: null, hedef: art, kat: ki, alan: art, fark: null });
+        k.daireler.push(id); k.dolu += art;
+      } else if (burada.length && Math.abs(art) > 0.01) {
+        const t = burada.reduce((s, d) => s + d.hedef, 0);
+        if (art < 0) uyari.push(`${k.ad}: daireler katın satılabilir alanını ${tam(-art)} m² aşıyor; bu kattakiler %${tam(-art / t * 100)} küçük çıkar.`);
+        for (const d of burada) d.alan = d.hedef * (k.satilabilir / t);
+        k.dolu = k.satilabilir;
+      }
+      for (const d of burada) { if (d.alan === null) d.alan = d.hedef; d.fark = d.hedef ? d.alan / d.hedef - 1 : 0; }
+    });
+    const malik = D.filter(d => d.tur === 'malik'), mut = D.filter(d => d.tur === 'muteahhit');
+    const malikAlan = malik.reduce((t, d) => t + d.alan, 0), muteahhitAlan = mut.reduce((t, d) => t + d.alan, 0);
+    if (m > 0 && Math.abs(muteahhitAlan - S * m) > Math.max(5, S * 0.02)) uyari.push(`Müteahhide kalan ${tam(muteahhitAlan)} m², istenen payın (%${tam(m * 100)}) karşılığı ${tam(S * m)} m²; artıklar katlara göre böyle düştü.`);
+    for (const d of malik) if (Math.abs(d.fark) > 0.03) uyari.push(`${d.id}: hedefi ${tam(d.hedef)} m², planda ${tam(d.alan)} m² (%${tam(d.fark * 100)}).`);
+    return { daireler: D, katlar: K, ozet: { daire: D.length, malik: malik.length, muteahhit: mut.length, satilabilir: S, malikAlan, muteahhitAlan, katBasina: K.map(k => k.daireler.length) }, uyari };
+  }
+  const tam = x => (Math.round(x * 10) / 10).toLocaleString('tr-TR');
+
+  /* Daire tipi önerisi (brüt m²): leke için kaba sınıf */
+  const tip = a => (a < 60 ? '1+1' : a < 95 ? '2+1' : a < 140 ? '3+1' : '4+1');
+
+  return { kur, hisseOku, payOku, oranlar, tip, ORTAK, EN_AZ, EN_COK };
+})();
+/* Leke kat planı: çekirdek (merdiven, asansör, kat holü) ortak alanda şematik; daireler hisseye göre boyutlanmış lekeler (iç çözümü sonraki aşamada).
+   Yerel çerçeve: u yol cephesi boyunca, v içeri (yoldan arkaya). Daireler bir ya da iki sırada (ön: yol tarafı, arka); her sıra hedef alanlara göre
+   v doğrultusunda kesilir. Çekirdek kesitlerin buluştuğu yere, sıraların arasına konur ki her daire ona değsin; değmeyen daireye koridor açılır.
+   Çekirdek bir katta kurulur, öbür katlarda aynı yerde kalır (düşey süreklilik). Alanlar m², brüt. */
+const Leke = (() => {
+  const H = Hesap;
+  const MERDIVEN = [2.6, 5.4];   // çift kollu merdiven kovası en × boy (kol en az 1,20 m, İstanbul İmar Yön. md. 31; iki sahanlık)
+  const ASANSOR = [1.8, 2.0];    // asansör kuyusu en × boy (8 kişilik)
+  const HOL = 1.5;               // asansör önü kat holü derinliği (en az 1,50 m)
+  const DUVAR = 0.3;             // çekirdek içi ve çevresi duvar payı (m)
+  const KORIDOR = 1.3;           // daire kapılarına koridor eni
+  const GIRIS = 1.8;             // zemin katta bina giriş holü eni
+  const EN_AZ_DERIN = 4;         // bir sıranın en az derinliği (m)
+
+  /* Çerçeve: yol kenarı a→b; F saatin tersine olsun, v içeri (sol normal) */
+  function cerceve(F, yol) {
+    const P = H.imzali(F) > 0 ? F : [...F].reverse();
+    let a, b;
+    if (Array.isArray(yol) && yol.length === 2 && Array.isArray(yol[0])) [a, b] = yol;
+    else { const i = Number.isInteger(yol) ? yol : P.reduce((e, q, k) => (H.uzak(q, P[(k + 1) % P.length]) > H.uzak(P[e], P[(e + 1) % P.length]) ? k : e), 0); a = P[i]; b = P[(i + 1) % P.length]; }
+    let u = H.birim(a, b), v = [-u[1], u[0]];
+    if (P.map(q => (q[0] - a[0]) * v[0] + (q[1] - a[1]) * v[1]).reduce((s, x) => s + x, 0) < 0) { u = [-u[0], -u[1]]; v = [-v[0], -v[1]]; }      // yol kenarı ters yazılmışsa
+    const yerel = q => [(q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1], (q[0] - a[0]) * v[0] + (q[1] - a[1]) * v[1]], dunya = (s, t) => [a[0] + u[0] * s + v[0] * t, a[1] + u[1] * s + v[1] * t];
+    const L = P.map(yerel), us = L.map(q => q[0]), vs = L.map(q => q[1]);
+    return { P, a, u, v, yerel, dunya, u0: Math.min(...us), u1: Math.max(...us), v0: Math.min(...vs), v1: Math.max(...vs) };
+  }
+  const dortgen = (C, u0, u1, v0, v1) => [C.dunya(u0, v0), C.dunya(u1, v0), C.dunya(u1, v1), C.dunya(u0, v1)];
+  /* Bölge: işaretli halkalar (dış saatin tersine +, delik −); bir nokta tek sayıda halkanın içindeyse bölgededir */
+  const alanTop = l => l.reduce((t, h) => t + H.imzali(h), 0);
+  const tekMi = v => v.reduce((x, y) => x !== y, false);
+  function islem(halkalar, kural, kaydir) {                                 // H.bolge; kenarlar çakışıp sonuç bozulursa kaydırılan halkalar biraz oynatılır (H.kalan gibi)
+    for (const e of [[0, 0], [2e-4, 1e-4], [-1e-4, 2e-4], [3e-4, -2e-4]]) {
+      const r = H.bolge(halkalar.map((h, i) => (kaydir(i) ? h.map(q => [q[0] + e[0], q[1] + e[1]]) : h)), kural);
+      if (r) return r.filter(h => Math.abs(H.imzali(h)) > 1e-4);
+    }
+    return [];
+  }
+  const kes = (bolge, R) => (bolge.length ? islem([R, ...bolge], v => v[0] && tekMi(v.slice(1)), i => i === 0) : []);
+  const cikar = (bolge, l) => (l.length && bolge.length ? islem([...bolge, ...l], v => tekMi(v.slice(0, bolge.length)) && !v.slice(bolge.length).includes(true), i => i >= bolge.length) : bolge);
+  const parcaSay = l => l.filter(h => H.imzali(h) > 0).length;
+
+  /* Bölgeyi u doğrultusunda hedef alanlara böler: sırayla [başlangıç, kesit) dilimleri; son dilim kalanın hepsi */
+  function dilimle(C, parcalar, hedefler) {
+    const B = 1e3, sinir = [], sonuc = [];
+    let bas = C.u0 - 1;
+    const sol = c => kes(parcalar, dortgen(C, bas, c, C.v0 - B, C.v1 + B));
+    hedefler.forEach((t, i) => {
+      if (i === hedefler.length - 1) { sonuc.push(kes(parcalar, dortgen(C, bas, C.u1 + 1, C.v0 - B, C.v1 + B))); return; }
+      let lo = bas, hi = C.u1 + 1;
+      for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (alanTop(sol(m)) < t) lo = m; else hi = m; }
+      const c = (lo + hi) / 2;
+      sonuc.push(sol(c)); sinir.push(c); bas = c;
+    });
+    return { dilim: sonuc, sinir };
+  }
+  /* Ön sıranın arka sınırı: ön sıra (v < s) alanı hedefe eşit */
+  function omurga(C, parcalar, hedef) {
+    const B = 1e3;
+    let lo = C.v0, hi = C.v1;
+    for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (alanTop(kes(parcalar, dortgen(C, C.u0 - B, C.u1 + B, C.v0 - 1, m))) < hedef) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+
+  /* Çekirdek: merkez (yerel u, v), en u boyunca, derinlik v boyunca; içinde merdiven, asansör kuyusu ve asansör önü hol */
+  function cekirdekKur(C, uc, vc) {
+    const en = MERDIVEN[0] + ASANSOR[0] + DUVAR, der = Math.max(MERDIVEN[1], ASANSOR[1] + HOL) + DUVAR;
+    const u0 = uc - en / 2, v0 = vc - der / 2, u1 = u0 + en, v1 = v0 + der, m1 = u0 + MERDIVEN[0] + DUVAR / 2;
+    return {
+      yerel: { uc, vc, en, der, u0, u1, v0, v1 },
+      dis: dortgen(C, u0, u1, v0, v1),
+      merdiven: dortgen(C, u0 + DUVAR / 2, u0 + DUVAR / 2 + MERDIVEN[0], v0 + DUVAR / 2, v1 - DUVAR / 2),
+      asansor: dortgen(C, m1, m1 + ASANSOR[0], v1 - DUVAR / 2 - ASANSOR[1], v1 - DUVAR / 2),
+      hol: dortgen(C, m1, u1 - DUVAR / 2, v0 + DUVAR / 2, v1 - DUVAR / 2 - ASANSOR[1]),
+      alan: en * der,
+    };
+  }
+
+  /* Diziliş: 1 daire tek; 2 daire cephe uzunsa yan yana, değilse ön-arka; 3 ve üstü iki sıra. Ön sıraya alanı onPay'a (ön sıranın kattaki payı;
+     yoksa yarı) en yakın düşen daire kümesi (çekirdek yoksa sayıca yarısı). Sırada büyük daireler uçlara (köşe, iki cephe), küçükler ortaya */
+  function dizilis(C, D, onPay = null, zemin = false) {
+    const n = D.length, Lu = C.u1 - C.u0, Lv = C.v1 - C.v0;
+    const sirala = l => { const s = [...l].sort((a, b) => b.alan - a.alan), sonuc = []; s.forEach((d, i) => (i % 2 ? sonuc.push(d.id) : sonuc.unshift(d.id))); return sonuc; };
+    if (n <= 1) return { on: D.map(d => d.id), arka: [] };
+    if (n === 2 && ((Lu >= 0.9 * Lv && onPay === null) || zemin)) return { on: sirala(D), arka: [] };      // zeminde giriş holü ön sırayı böler: iki daire yan yana
+    const T = D.reduce((t, d) => t + d.alan, 0), hedef = (onPay ?? 0.5) * T;
+    let en = null;
+    if (n <= 12) for (let m = 1; m < (1 << n) - 1; m++) {
+      const on = D.filter((_, i) => m & (1 << i));
+      if ((onPay === null && on.length !== Math.ceil(n / 2)) || (zemin && on.length < 2)) continue;      // zeminde önde en az iki daire (giriş holünün iki yanı)
+      const fark = Math.abs(on.reduce((s, d) => s + d.alan, 0) - hedef);
+      if (!en || fark < en.fark - 1e-9) en = { fark, on, arka: D.filter((_, i) => !(m & (1 << i))) };
+    }
+    if (!en) { const k = Math.ceil(n / 2); en = { on: D.slice(0, k), arka: D.slice(k) }; }
+    return { on: sirala(en.on), arka: sirala(en.arka) };
+  }
+
+  /* Kat planı. F: kat tabanı; daireler: [{id, alan}] (hedef, brüt); secenek: yol (yol kenarı [a, b] ya da F'in kenar sırası), cekirdek (başka katın
+     cekirdek sonucu: aynı yerde kalır), dizilis ({on: [id], arka: [id]}; yoksa kendisi), zemin (bina giriş holü yoldan çekirdeğe).
+     Sıra sınırı ön sıranın alanı hedef payına eşit olacak yerdedir; çekirdeğin derinliği içinde kalır (iki sıra da çekirdeğe değer), sıralar en az EN_AZ_DERIN derin.
+     Sonuç: {cerceve: {a, u, v}, cekirdek, koridor: [halka], giris: {nokta, hol}, daireler: [{id, parca, alan, hedef, fark, cekirdege}], olcek, dizilis, omurga, uyari} */
+  function plan(F, daireler, { yol = null, cekirdek = null, dizilis: dz = null, zemin = false, cekirdekYer = null, izler = null } = {}) {
+    const uyari = [], C = cerceve(F, yol), A = Math.abs(H.alan(C.P)), B = 1e3;
+    const sigarHepsi = k => [C.P, ...(izler || [])].every(P => sigar(k, P));       // çekirdek düşey: verilen bütün katların izine sığmalı
+    const D = daireler.map(d => ({ id: d.id, alan: d.alan }));
+    if (!D.length || A < 10) return { cerceve: { a: C.a, u: C.u, v: C.v }, cekirdek: null, koridor: [], giris: null, daireler: [], olcek: 1, dizilis: { on: [], arka: [] }, omurga: null, uyari: ['Kat ya da daire yok.'] };
+    const hedefi = id => D.find(d => d.id === id).alan, ham = D.reduce((t, d) => t + d.alan, 0);
+    const onDe = (P, s) => kes(P, dortgen(C, C.u0 - B, C.u1 + B, C.v0 - 1, s)), arkaDa = (P, s) => kes(P, dortgen(C, C.u0 - B, C.u1 + B, s, C.v1 + 1));
+    /* 1. çekirdek: başka kattan geldiyse aynı yer (diziliş ön sıranın payına göre); yoksa çekirdeksiz ilk bölüşümde kesitlerin buluştuğu yer */
+    let K = null, di = null;
+    if (cekirdek && cekirdek.dis && cekirdek.ozel) K = ozelCekirdek(C, cekirdek.dis);          // senin çizdiğin çekirdek (DWG'den): olduğu gibi
+    else if (cekirdek && cekirdek.dis) {
+      const d0 = cekirdek.dis.map(C.yerel);
+      K = cekirdekKur(C, d0.reduce((t, q) => t + q[0], 0) / d0.length, d0.reduce((t, q) => t + q[1], 0) / d0.length);
+    }
+    if (K) {
+      if (!dz) { const kal = cikar([C.P], [K.dis]); di = dizilis(C, D, alanTop(onDe(kal, K.yerel.vc)) / Math.max(1e-9, alanTop(kal)), zemin); }
+    }
+    if (dz && Array.isArray(dz.on)) di = { on: dz.on.filter(id => D.some(d => d.id === id)), arka: (dz.arka || []).filter(id => D.some(d => d.id === id)) };
+    di = di || dizilis(C, D, null, zemin);
+    for (const d of D) if (!di.on.includes(d.id) && !di.arka.includes(d.id)) di.on.push(d.id);
+    const tek = !di.arka.length;
+    if (!K) {
+      const k0 = cekirdekKur(C, 0, 0), l = (A - k0.alan) / ham, orta = (C.u0 + C.u1) / 2, yakin = l2 => (l2.length ? l2.reduce((e, x) => (Math.abs(x - orta) < Math.abs(e - orta) ? x : e)) : null);
+      let uc, vc;
+      if (tek) {
+        const { sinir } = dilimle(C, [C.P], di.on.map(id => hedefi(id) * l + k0.alan / di.on.length));
+        uc = yakin(sinir) ?? orta; vc = (C.v0 + C.v1) / 2;
+      } else {
+        vc = omurga(C, [C.P], di.on.reduce((t, id) => t + hedefi(id) * l, 0) + k0.alan / 2);
+        const sn = dilimle(C, onDe([C.P], vc), di.on.map(id => hedefi(id) * l + k0.alan / 2 / di.on.length)).sinir;
+        const sa = dilimle(C, arkaDa([C.P], vc), di.arka.map(id => hedefi(id) * l + k0.alan / 2 / di.arka.length)).sinir;
+        const a = yakin(sn), b = yakin(sa);
+        uc = a !== null && b !== null ? (a + b) / 2 : (a ?? b ?? orta);
+      }
+      const { en, der } = k0.yerel;
+      if (cekirdekYer) {                                                     // ajanın ya da senin seçtiğin yer
+        if (cekirdekYer.konum === 'sol') uc = C.u0 + en / 2 + 0.3; else if (cekirdekYer.konum === 'orta') uc = orta; else if (cekirdekYer.konum === 'sag') uc = C.u1 - en / 2 - 0.3;
+        if (cekirdekYer.derinlik === 'on') vc = C.v0 + der / 2 + 0.3; else if (cekirdekYer.derinlik === 'orta') vc = (C.v0 + C.v1) / 2; else if (cekirdekYer.derinlik === 'arka') vc = C.v1 - der / 2 - 0.3;
+      }
+      /* kata sığsın */
+      uc = Math.min(Math.max(uc, C.u0 + en / 2 + 0.01), C.u1 - en / 2 - 0.01);
+      vc = Math.min(Math.max(vc, C.v0 + der / 2 + 0.01), C.v1 - der / 2 - 0.01);
+      K = cekirdekKur(C, uc, vc);
+      if (!sigarHepsi(K)) K = sigdir(C, K, sigarHepsi);                                      // girintiye ya da başka katın dışına düştüyse en yakın sığdığı yere
+      if (!dz && !tek && cekirdekYer && ['on', 'orta', 'arka'].includes(cekirdekYer.derinlik)) {
+        /* çekirdeğin derinliği zorlandı (ajan ya da sen): sıralar, omurganın gideceği yerdeki gerçek ön payla yeniden; yoksa ön sıra yetmiyordu */
+        const g = K.yerel, sA = Math.max(g.v0 + 0.6, C.v0 + EN_AZ_DERIN), sU = Math.max(sA, Math.min(g.v1 - 0.6, C.v1 - EN_AZ_DERIN)), kal = cikar([C.P], [K.dis]);
+        di = dizilis(C, D, alanTop(onDe(kal, Math.min(Math.max(g.vc, sA), sU))) / Math.max(1e-9, alanTop(kal)), zemin);
+      }
+    }
+    if (K.ozel ? alanTop(kes([C.P], K.dis)) < K.alan * 0.98 : !sigar(K, C.P)) uyari.push('Çekirdeğin bir kısmı katın dışında kalıyor.');
+    /* 2. bölüşüm: çekirdek (ve zeminde giriş holü) çıkınca kalan */
+    const g = K.yerel, giris = zemin ? girisHolu(C, K) : null, bos = cikar(cikar([C.P], [K.dis]), giris ? [giris.hol] : []);
+    const sAlt = Math.max(g.v0 + 0.6, C.v0 + EN_AZ_DERIN), sUst = Math.max(sAlt, Math.min(g.v1 - 0.6, C.v1 - EN_AZ_DERIN));
+    /* sıradaki dairelere hedef payıyla dilim; zeminde giriş holü bir kesite denk gelsin (yoksa önündeki daireyi böler): holün en yakın kesiti hole çekilir,
+       iki yan kendi alanını paylaşır */
+    const tot = ids => ids.reduce((t, id) => t + hedefi(id), 0);
+    const sirayaDilim = (sira, ids, holde) => {
+      const As = alanTop(sira), r = dilimle(C, sira, ids.map(id => hedefi(id) * As / tot(ids)));
+      if (!holde || ids.length < 2) return r.dilim;
+      const i = r.sinir.reduce((e, c, k) => (Math.abs(c - g.uc) < Math.abs(r.sinir[e] - g.uc) ? k : e), 0), sol = ids.slice(0, i + 1), sag = ids.slice(i + 1);
+      const yan = (u0, u1, l2) => { const P = kes(sira, dortgen(C, u0, u1, C.v0 - B, C.v1 + B)), Ay = alanTop(P); return dilimle(C, P, l2.map(id => hedefi(id) * Ay / tot(l2))).dilim; };
+      return [...yan(C.u0 - B, g.uc, sol), ...yan(g.uc, C.u1 + B, sag)];
+    };
+    const bolus = (koridor, sZor = null) => {
+      const yer = cikar(bos, koridor), Ak = alanTop(yer), l = Ak / ham, sonuc = {};
+      let s = null;
+      if (tek) {
+        const r = sirayaDilim(yer, di.on, !!giris);
+        di.on.forEach((id, i) => (sonuc[id] = r[i]));
+      } else {
+        s = sZor ?? Math.min(Math.max(omurga(C, yer, Ak * tot(di.on) / ham), sAlt), sUst);
+        for (const [sira, ids, holde] of [[onDe(yer, s), di.on, !!giris], [arkaDa(yer, s), di.arka, false]]) {
+          const r = sirayaDilim(sira, ids, holde);
+          ids.forEach((id, i) => (sonuc[id] = r[i]));
+        }
+      }
+      return { sonuc, l, s };
+    };
+    let { sonuc, l, s } = bolus([]);
+    /* 3. çekirdeğe değmeyen daire varsa sıra sınırı boyunca koridor (dairenin içine 0,6 m girer); aynı sıra sınırıyla bölüşüm yeniden */
+    const buyut = (h, d) => { const q = h.map(C.yerel), us = q.map(x => x[0]), vs = q.map(x => x[1]); return dortgen(C, Math.min(...us) - d, Math.max(...us) + d, Math.min(...vs) - d, Math.max(...vs) + d); };
+    const degiyor = (parca, l2) => l2.some(h => alanTop(kes(parca, buyut(h, 0.05))) > 1e-3);
+    let koridor = [];
+    const uzak = D.filter(d => !degiyor(sonuc[d.id], [K.dis]));
+    if (uzak.length) {
+      const aralik = d => { const us = sonuc[d.id].flatMap(h => h.map(q => C.yerel(q)[0])); return [Math.min(...us), Math.max(...us)]; };
+      let k0 = g.u0, k1 = g.u1;
+      for (const d of uzak) { const [a, b] = aralik(d); if (b <= g.u0 + 0.05) k0 = Math.min(k0, b - 0.6); else if (a >= g.u1 - 0.05) k1 = Math.max(k1, a + 0.6); }
+      const sk = tek ? g.vc : s;
+      koridor = cikar(kes([C.P], dortgen(C, Math.max(C.u0, k0), Math.min(C.u1, k1), sk - KORIDOR / 2, sk + KORIDOR / 2)), [K.dis]);
+      ({ sonuc, l } = bolus(koridor, s));
+    }
+    /* Kopuk küçük parça (omurga bir kanadın arka kenarına çok yakın düşünce kalan ince şerit, koridorun ayırdığı uç): en çok değdiği komşu daireye geçer */
+    for (const d of D) {
+      const r = sonuc[d.id] || [], dis = r.filter(h => H.imzali(h) > 0);
+      if (dis.length < 2) continue;
+      const parcalar = dis.map(o => [o, ...r.filter(h => H.imzali(h) < 0 && H.icinde(h[0], o))]), buyuk = parcalar.reduce((e, p) => (alanTop(p) > alanTop(e) ? p : e));
+      for (const p of parcalar) {
+        if (p === buyuk || alanTop(p) > Math.max(4, 0.15 * alanTop(r))) continue;
+        const temas = x => alanTop(kes(sonuc[x.id] || [], buyut(p[0], 0.05))), komsu = D.filter(x => x.id !== d.id && temas(x) > 1e-3).sort((a, b) => temas(b) - temas(a))[0];
+        if (!komsu) continue;
+        const a = sonuc[komsu.id];
+        sonuc[komsu.id] = islem([...a, ...p], v => tekMi(v.slice(0, a.length)) || tekMi(v.slice(a.length)), i => i >= a.length);
+        sonuc[d.id] = sonuc[d.id].filter(h => !p.includes(h));
+      }
+    }
+    const ortak = [K.dis, ...koridor, ...(giris ? [giris.hol] : [])];
+    const cikti = D.map(d => { const parca = sonuc[d.id] || [], alan = alanTop(parca); return { id: d.id, parca, alan, hedef: d.alan, fark: d.alan ? alan / d.alan - 1 : 0, cekirdege: degiyor(parca, ortak) }; });
+    for (const d of cikti) {
+      if (!d.cekirdege) uyari.push(`${d.id}: çekirdeğe ya da koridora değmiyor; girişi çözülmeli.`);
+      if (parcaSay(d.parca) > 1) uyari.push(`${d.id}: ${parcaSay(d.parca)} parçaya bölündü.`);
+      else if (Math.abs(d.fark - (l - 1)) > 0.03) uyari.push(`${d.id}: sıranın alanı yetmedi; hedefinden %${yuvarla((d.fark - (l - 1)) * 100)} ${d.fark > l - 1 ? 'büyük' : 'küçük'}.`);
+    }
+    if (Math.abs(l - 1) > 0.02) uyari.push(`Dairelerin hedefi toplamı ${yuvarla(ham)} m², katta kalan ${yuvarla(alanTop(cikar(bos, koridor)))} m²; lekeler %${yuvarla((l - 1) * 100)} ${l > 1 ? 'büyük' : 'küçük'} çizildi.`);
+    return { cerceve: { a: C.a, u: C.u, v: C.v }, cekirdek: K, koridor, giris, daireler: cikti, olcek: l, dizilis: di, omurga: s === null ? null : [C.dunya(C.u0, s), C.dunya(C.u1, s)], uyari };
+  }
+  const yuvarla = x => (Math.round(x * 10) / 10).toLocaleString('tr-TR');
+
+  /* Çizilmiş çekirdek: dış çizgisi olduğu gibi; merdiven, asansör, hol çizilmez (senin çiziminde) */
+  function ozelCekirdek(C, dis) {
+    const q = dis.map(C.yerel), us = q.map(x => x[0]), vs = q.map(x => x[1]), u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
+    return { yerel: { uc: (u0 + u1) / 2, vc: (v0 + v1) / 2, en: u1 - u0, der: v1 - v0, u0, u1, v0, v1 }, dis: H.imzali(dis) > 0 ? dis : [...dis].reverse(), merdiven: null, asansor: null, hol: null, alan: Math.abs(H.alan(dis)), ozel: true };
+  }
+
+  /* Çekirdek çokgene tam sığıyor mu: köşeleri içeride (5 mm pay) ve çokgenin hiçbir köşesi çekirdeğin içinde değil (iç köşe çekirdeğe girmesin). Alanla
+     bakmak (%0,5 pay) iç köşede birkaç santimlik taşmayı kaçırıyordu */
+  const kenarUzak = (q, P) => Math.min(...P.map((a, i) => H.parcada(q, a, P[(i + 1) % P.length])[1]));
+  const sigar = (k, P) => k.dis.every(q => H.icinde(q, P) || kenarUzak(q, P) < 0.005) && !P.some(p => H.icinde(p, k.dis) && kenarUzak(p, k.dis) > 0.005);
+
+  /* Çekirdeği kata sığdırır: merkezin çevresinde 0,25 m adımla, en yakın tamamen içeride kalan yer (6 m'ye kadar) */
+  function sigdir(C, K, uygun) {
+    const g = K.yerel, aday = [];
+    for (let i = -24; i <= 24; i++) for (let j = -24; j <= 24; j++) aday.push([i * 0.25, j * 0.25]);
+    aday.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+    for (const [du, dv] of aday) { const k = cekirdekKur(C, g.uc + du, g.vc + dv); if (uygun(k)) return k; }
+    return K;
+  }
+
+  /* Zemin katta bina girişi: yol cephesinden çekirdeğe giriş holü (GIRIS eninde); giriş noktası cephe üstünde */
+  function girisHolu(C, K) {
+    const g = K.yerel, a = C.v0 - 0.5, b = g.v0 + 0.01;
+    if (b - a < 0.6) return { nokta: C.dunya(g.uc, C.v0), hol: dortgen(C, g.uc - GIRIS / 2, g.uc + GIRIS / 2, C.v0, C.v0 + 0.01) };
+    const hol = kes([C.P], dortgen(C, g.uc - GIRIS / 2, g.uc + GIRIS / 2, a, b)).filter(h => H.imzali(h) > 0);
+    return { nokta: C.dunya(g.uc, C.v0), hol: hol.length ? hol.reduce((e, h) => (H.imzali(h) > H.imzali(e) ? h : e)) : dortgen(C, g.uc - GIRIS / 2, g.uc + GIRIS / 2, C.v0, b) };
+  }
+
+  return { plan, cerceve, cekirdekKur, dizilis, MERDIVEN, ASANSOR, HOL, KORIDOR, GIRIS };
+})();
+/* Taşıyıcı: konut kat tabanı için yaklaşık betonarme taşıyıcı önerisi (akslar, kolonlar, perdeler), TBDY 2018'in pratik kurallarıyla. Ağa ve ekrana bağlı değildir.
+   Ölçüler metredir. u: yon boyunca, v: dik boyunca (dik, yon'un +90° döndürülmüşü). akslar.u ve akslar.v, F'nin bu çerçevedeki sınır kutusunun en küçük u,
+   en küçük v köşesinden (sonuçta bas) ölçülür. Ön tasarım içindir: kolon kesiti eksenel yükle (TBDY 7.3.1.1: Ndm ≤ 0,40 fck Ac), perdeler hesapla denetlenir. */
+const Tasiyici = (() => {
+  'use strict';
+  const H = Hesap;
+  const KOLON_EN_AZ = 0.3;       // TBDY 2018 md. 7.3.1.1: dikdörtgen kolonun en küçük boyutu 300 mm
+  const KOLON_ALAN = 0.075;      // kolon kesiti en az 0,075 m² (0,30 m alt sınırıyla zaten sağlanır)
+  const PERDE_EN_AZ = 0.2;       // md. 7.6.1.2: perde kalınlığı en az 200 mm (kat yüksekliğinin 1/20'si de; kat yüksekliği burada yok)
+  const PERDE_BOY = 6;           // md. 7.6.1.1: uzun kenarı kalınlığının 6 katından az olan eleman perde değil kolondur
+  const ORAN_EN_AZ = 0.0025;     // her yönde perde kesiti / kat alanı en az %0,25 (pratik kural; yönetmelik maddesi değil)
+  const PAY = 0.01;              // kolon ve perde sınırdan bu kadar taşabilir (m)
+  const KAYMA = 0.6;             // sınırın bu kadar dışına düşen aks kesişiminin kolonu aksı boyunca kaydırılıp sığdırılır; daha uzağa kolon yok (m)
+  const ADIM = 0.05;             // kaydırma adımı (m)
+  const CEKIRDEK_PAY = 0.3;      // çekirdeğe bu kadar yakın kesişime kolon konmaz (m)
+  const CEKIRDEK_KENAR = 1.2;    // çekirdeğin bundan uzun kenarı perde olur (m)
+  const BIRLES = 1;              // cepheden gelen iki sabit aks bundan yakınsa tek aks (m)
+  const KENAR_EN_AZ = 1;         // bundan kısa cephe kenarı aks doğurmaz (m)
+  const KOSUT = Math.sin(5 * Math.PI / 180);   // 5°'den az sapan kenar aksa koşut sayılır
+  const KOSE_ACI = 10 * Math.PI / 180;         // bundan az dönen köşe köşe sayılmaz
+  const KOSE = 0.05;             // kolon köşeye bu kadar yakınsa köşe tutulmuştur (m)
+  const KOSE_KAYMA = 2;          // dar açılı köşede kolon kenar boyunca en çok bu kadar içeri kayar (m)
+  const YAKIN = 0.5;             // köşe kolonuna yüzden yüze bu kadar yaklaşan aks kolonu kaldırılır (m)
+  const KESISIM_EN_COK = 5000;   // bundan çok aks kesişimi olan katta (≈ 400 × 400 m) eleman önerilmez, ekran donmasın
+  const ARA_EN_AZ = 1.5;         // aks çizgisinin cepheyi kestiği yere, bundan yakın kolon yoksa kolon konur (m)
+
+  const s2 = x => x.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const harf = i => (i >= 26 ? harf(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);       // A … Z, AA …
+  const kenarlar = p => p.map((a, i) => [a, p[(i + 1) % p.length]]);
+  const sinira = (q, p) => Math.min(...kenarlar(p).map(([a, b]) => H.parcada(q, a, b)[1]));
+  const noktaya = (q, R) => H.icinde(q, R) ? 0 : sinira(q, R);
+  const tutarli = (d, x) => Math.abs(d) > 1e-6 ? d : x;                  // kayan nokta gürültüsünde eşitlik sırayla bozulur
+  /* Dikdörtgen: merkez q, e (birim) boyunca l1, ona dik l2 */
+  const dikdortgen = (q, e, l1, l2) => { const n = [-e[1], e[0]]; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => H.kay(H.kay(q, e, i * l1 / 2), n, j * l2 / 2)); };
+  const yonu = (a, b, c) => H.capraz(H.fark(b, a), H.fark(c, a));
+  /* İki parça kesişiyor ya da değiyor mu */
+  function kesisir(a, b, c, d) {
+    if (yonu(c, d, a) * yonu(c, d, b) < 0 && yonu(a, b, c) * yonu(a, b, d) < 0) return true;
+    const ust = (p, q, r) => H.parcada(r, p, q)[1] <= 1e-9;
+    return ust(c, d, a) || ust(c, d, b) || ust(a, b, c) || ust(a, b, d);
+  }
+  const kenarKesisir = (p, r) => kenarlar(p).some(([a, b]) => kenarlar(r).some(([c, d]) => kesisir(a, b, c, d)));
+  const ortusur = (p, r) => kenarKesisir(p, r) || p.some(q => H.icinde(q, r)) || r.some(q => H.icinde(q, p));
+  const aralik = (R, S) => ortusur(R, S) ? 0 : Math.min(...R.map(q => sinira(q, S)), ...S.map(q => sinira(q, R)));
+  /* Dikdörtgen p'nin içinde mi: kenarları PAY/√2 içeri alınmışının köşeleri içte, p'nin kenarı ona değmiyor, köşesi içine düşmüyor; böylece hiçbir yeri
+     p'nin PAY'dan çok dışına taşmaz */
+  const sigar = (p, q, e, l1, l2) => {
+    const k = PAY * Math.SQRT1_2, R = dikdortgen(q, e, Math.max(l1 - 2 * k, 1e-4), Math.max(l2 - 2 * k, 1e-4));
+    return R.every(c => H.icinde(c, p)) && !kenarKesisir(R, p) && !p.some(c => H.icinde(c, R));
+  };
+  const nokta = l => Array.isArray(l) && l.every(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]));
+  const temiz = l => { const p = l.map(q => [q[0], q[1]]).filter((q, i, r) => H.uzak(q, r[(i + 1) % r.length]) > 1e-6); return p.length > 2 ? H.sade(p) : p; };
+  const bos = m => ({ yon: [1, 0], dik: [0, 1], bas: [0, 0], akslar: { u: [], v: [] }, cizgiler: [], kolonlar: [], perdeler: [], acikliklar: { u: [], v: [] }, oran: { u: 0, v: 0 }, uyarilar: [m] });
+
+  /* F: kat sınırı [[x, y], …] (iki dönüş yönü de olur). secenek: {cekirdek, yon, aciklik, enCok, kolon: {b, h}, perdeKalinlik, perdeUzunluk, perdeSayisi}.
+     Sonuç: {yon, dik, bas, akslar: {u, v}, cizgiler, kolonlar: [{q, b, h, aci, ad, tur}], perdeler: [{a, b, t, tur}], acikliklar, oran: {u, v}, uyarilar}.
+     aci: kolonun b kenarının doğrultusu (rad, 0 ≤ aci < π); h kenarı ona diktir. oran kesirdir (0,0025 = %0,25). */
+  function kur(F0, secenek) {
+    const S = secenek || {}, uyarilar = [];
+    if (!nokta(F0)) return bos('Kat sınırı okunamadı; taşıyıcı önerilmedi.');
+    let F = temiz(F0);
+    if (F.length < 3 || H.alan(F) < 1e-6) return bos('Kat sınırında en az üç nokta ve alan olmalı; taşıyıcı önerilmedi.');
+    if (H.imzali(F) < 0) F = [...F].reverse();                           // saatin tersine: iç, kenarların solunda
+
+    const sayi = (x, v) => Number.isFinite(x) && x > 0 ? x : v;
+    const aciklik = sayi(S.aciklik, 6), enCok = sayi(S.enCok, 7);
+    let b = sayi(S.kolon && S.kolon.b, 0.3), h = sayi(S.kolon && S.kolon.h, 0.6);
+    if (h < b) [b, h] = [h, b];
+    if (b < KOLON_EN_AZ) { uyarilar.push(`Kolonun kısa kenarı en az ${s2(KOLON_EN_AZ)} m (TBDY 2018 md. 7.3.1.1); ${s2(b)} yerine ${s2(KOLON_EN_AZ)} alındı.`); b = KOLON_EN_AZ; h = Math.max(h, b); }
+    if (b * h < KOLON_ALAN - 1e-9) h = KOLON_ALAN / b;                    // b ≥ 0,30 ile olmaz; kural açık dursun
+    let t = sayi(S.perdeKalinlik, 0.25), Lp = sayi(S.perdeUzunluk, 2.4);
+    if (t < PERDE_EN_AZ) { uyarilar.push(`Perde kalınlığı en az ${s2(PERDE_EN_AZ)} m (TBDY 2018 md. 7.6.1.2); ${s2(t)} yerine ${s2(PERDE_EN_AZ)} alındı.`); t = PERDE_EN_AZ; }
+    if (Lp < PERDE_BOY * t - 1e-9) { uyarilar.push(`Perde boyu kalınlığın en az 6 katı (md. 7.6.1.1); ${s2(Lp)} yerine ${s2(PERDE_BOY * t)} m alındı.`); Lp = PERDE_BOY * t; }
+    const adet = Number.isInteger(S.perdeSayisi) && S.perdeSayisi >= 0 ? S.perdeSayisi : 2;
+
+    /* Yerel çerçeve: yon verilmemişse en uzun kenar (eşitlerden ilki), artı x'e (x sıfırsa artı y'ye) çevrilmiş */
+    let yon = nokta([S.yon]) && Math.hypot(S.yon[0], S.yon[1]) > 1e-9 ? H.birim([0, 0], S.yon) : null;
+    if (!yon) {
+      const boy = kenarlar(F).map(([a, c]) => H.uzak(a, c)), en = Math.max(...boy), i = boy.findIndex(l => l >= en - 1e-6);
+      yon = H.birim(F[i], F[(i + 1) % F.length]);
+      if (yon[0] < -1e-9 || Math.abs(yon[0]) <= 1e-9 && yon[1] < 0) yon = [-yon[0], -yon[1]];
+    }
+    const dik = [-yon[1], yon[0]], ham = q => [H.ic(q, yon), H.ic(q, dik)], kutu = H.kutuBul(F.map(ham));
+    const bas = H.kay(H.kay([0, 0], yon, kutu[0]), dik, kutu[1]);
+    const yerel = q => { const r = ham(q); return [r[0] - kutu[0], r[1] - kutu[1]]; };
+    const dunya = q => H.kay(H.kay(bas, yon, q[0]), dik, q[1]);
+    const P = F.map(yerel), n = P.length, Lb = [kutu[2] - kutu[0], kutu[3] - kutu[1]], U = [1, 0], V = [0, 1];
+    if ((Lb[0] / aciklik + 2) * (Lb[1] / aciklik + 2) > KESISIM_EN_COK) return { ...bos(`Kat çok büyük (${s2(Lb[0])} × ${s2(Lb[1])} m); taşıyıcı önerilmedi.`), yon, dik, bas };
+
+    let C = null;
+    if (S.cekirdek != null) {
+      const c = nokta(S.cekirdek) ? temiz(S.cekirdek) : [];
+      if (c.length < 3 || H.alan(c) < 1e-6) uyarilar.push('Çekirdek sınırı geçersiz; yok sayıldı.');
+      else {
+        C = c.map(yerel);
+        if (H.imzali(C) < 0) C.reverse();
+        if (!C.every(q => H.icinde(q, P) || sinira(q, P) <= PAY)) uyarilar.push('Çekirdek kat sınırından taşıyor.');
+      }
+    }
+    const cekirdekte = q => !!C && (H.icinde(q, C) || sinira(q, C) <= CEKIRDEK_PAY);       // çekirdek 0,3 m büyütülmüş
+
+    /* Akslar binanın asal doğrultularında (yon, dik). Sabit akslar: iki uç ve aksa koşut her cephe kenarı, cepheden b/2 içeride (çevre kolonunun h'si cephe
+       boyuncadır, dış yüzü cepheyle aynı hizada). BIRLES'ten yakın sabit akslardan uzun kenarınki kalır. Sabit akslar arası eşit açıklıklara bölünür:
+       n = ceil(aralık / aciklik); böylece açıklıklar eşit ve aciklik'ten büyük değil (konutta olağan 4–7 m) */
+    function akslar(j) {                                                 // j = 0: u konumları (çizgileri dik'e koşut); 1: v konumları
+      const sabit = [[b / 2, Infinity], [Lb[j] - b / 2, Infinity]];
+      for (const [a, c] of kenarlar(P)) {
+        const l = H.uzak(a, c);
+        if (l < KENAR_EN_AZ || Math.abs(c[j] - a[j]) > KOSUT * l) continue;
+        const ice = j ? Math.sign(c[0] - a[0]) : -Math.sign(c[1] - a[1]);
+        sabit.push([(a[j] + c[j]) / 2 + ice * b / 2, l]);
+      }
+      sabit.sort((x, y) => x[0] - y[0]);
+      const s = [];
+      for (const x of sabit) { const o = s[s.length - 1]; if (o && x[0] - o[0] < BIRLES) { if (x[1] > o[1]) s[s.length - 1] = x; } else s.push(x); }
+      const l = [s[0][0]];
+      for (let i = 1; i < s.length; i++) {
+        const g = s[i][0] - s[i - 1][0], k = Math.max(1, Math.ceil(g / aciklik - 1e-9));
+        for (let r = 1; r <= k; r++) l.push(r === k ? s[i][0] : s[i - 1][0] + g * r / k);
+      }
+      return l;
+    }
+    const au = akslar(0), av = akslar(1), ara = l => l.slice(1).map((x, i) => x - l[i]);
+    const acikliklar = { u: ara(au), v: ara(av) };
+    for (const ad of ['u', 'v']) {
+      const e = Math.max(0, ...acikliklar[ad]);
+      if (e > enCok + 1e-9) uyarilar.push(`${ad} yönünde açıklık ${s2(e)} m; en çok ${s2(enCok)} m olmalı.`);
+    }
+
+    /* Aks çizgisi: kat sınırını kestiği yerin 1 m ötesine dek. '1', '2', …: u'da sıralı (dik'e koşut); 'A', 'B', …: v'de sıralı (yon'a koşut) */
+    function cizgi(j, x) {
+      const m = 1 - j;
+      let a = Infinity, z = -Infinity;
+      for (const [p, c] of kenarlar(P)) {
+        if ((p[j] - x) * (c[j] - x) > 0) continue;
+        const y = Math.abs(c[j] - p[j]) < 1e-12 ? [p[m], c[m]] : [p[m] + (c[m] - p[m]) * (x - p[j]) / (c[j] - p[j])];
+        a = Math.min(a, ...y); z = Math.max(z, ...y);
+      }
+      if (a > z) { a = 0; z = Lb[m]; }
+      const q = [[0, 0], [0, 0]];
+      q[0][j] = q[1][j] = x; q[0][m] = a - 1; q[1][m] = z + 1;
+      return q.map(dunya);
+    }
+    const cizgiler = [...au.map((x, i) => [String(i + 1), 0, x]), ...av.map((y, i) => [harf(i), 1, y])].map(([ad, j, x]) => { const [a, c] = cizgi(j, x); return { ad, a, b: c }; });
+
+    /* Kolon yönü: h (uzun kenar) cephedeki kolonda en yakın cephe boyunca (köşede uzun cephe boyunca), dış yüzü cepheyle aynı hizada; içteki kolonda
+       komşu açıklıkların büyüğünün doğrultusunda, eşitse yon boyunca */
+    const kolon = [], eksik = [];
+    function yonelme(q, i, j) {
+      const d = kenarlar(P).map(([a, c]) => [H.parcada(q, a, c)[1], H.uzak(a, c), a, c]), en = Math.min(...d.map(x => x[0]));
+      if (en <= b / 2 + KAYMA) {
+        const [, , a, c] = d.filter(x => x[0] <= en + 0.01).reduce((x, y) => y[1] > x[1] + 1e-6 ? y : x);
+        return Math.abs(c[0] - a[0]) >= Math.abs(c[1] - a[1]) ? U : V;
+      }
+      const su = Math.max(acikliklar.u[i - 1] || 0, acikliklar.u[i] || 0), sv = Math.max(acikliklar.v[j - 1] || 0, acikliklar.v[j] || 0);
+      return su >= sv - 1e-9 ? U : V;
+    }
+    /* Sığmayan kolon aksı boyunca (u ya da v'de) KAYMA'ya dek kaydırılır, az kayma önce: ADIM adımları ve yüzünü aksa dik bir cepheye yaslayan kaymalar */
+    function kaymalar(q0, e) {
+      const l = [[0, 0]];
+      for (let j = 0; j < 2; j++) {
+        const yari = (Math.abs(e[j]) * h + Math.abs(e[1 - j]) * b) / 2, x = new Set();
+        for (let k = 1; k * ADIM <= KAYMA + 1e-9; k++) { x.add(k * ADIM); x.add(-k * ADIM); }
+        for (const [a, c] of kenarlar(P)) if (Math.abs(a[j] - c[j]) < 1e-9) for (const f of [a[j] - q0[j] - yari, a[j] - q0[j] + yari]) if (Math.abs(f) > 1e-9 && Math.abs(f) <= KAYMA + 1e-9) x.add(f);
+        for (const f of x) l.push(j ? [0, f] : [f, 0]);
+      }
+      return l.sort((p, r) => Math.abs(p[0] + p[1]) - Math.abs(r[0] + r[1]));
+    }
+    const kC = C && H.kutuBul(C), ekle = c => kolon.push({ ...c, k: H.kutuBul(c.R) });      // k: hızlı eleme için kutu
+    const engelli = R => { const k = H.kutuBul(R); return (C && H.kutuDeger(kC, k) && ortusur(R, C)) || kolon.some(c => H.kutuDeger(c.k, k) && ortusur(c.R, R)); };
+    function yerlestir(q0, yonler) {
+      for (const e of yonler) for (const [x, y] of kaymalar(q0, e)) {
+        const q = [q0[0] + x, q0[1] + y];
+        if (cekirdekte(q) || !sigar(P, q, e, h, b)) continue;
+        const R = dikdortgen(q, e, h, b);
+        if (!engelli(R)) return { q, e, R };
+      }
+      return null;
+    }
+    /* Aks kesişimine kolon, dikdörtgeni F'nin içinde kalırsa (PAY); kesişim çekirdekte (0,3 m büyütülmüş) ya da F'nin KAYMA'dan çok dışındaysa kolon yok */
+    au.forEach((x, i) => av.forEach((y, j) => {
+      const q0 = [x, y], ad = harf(j) + (i + 1);
+      if (cekirdekte(q0) || !H.icinde(q0, P) && sinira(q0, P) > KAYMA) return;
+      const e = yonelme(q0, i, j), r = yerlestir(q0, [e, e === U ? V : U]);
+      if (r) ekle({ ...r, ad, tur: 'aks' }); else eksik.push([q0, ad]);
+    }));
+    /* Aks çizgisinin cepheyi kestiği yerde kolon (açılı cephede kesişim sınırın dışında kalınca kiriş boşta kalmasın): çizginin üstünde, h cephe boyunca, dış
+       yüzü cepheyle aynı hizada; ARA_EN_AZ'dan yakın kolon varsa ya da çizgi cepheye 60°'den yatıksa gerekmez */
+    [...au.map((x, i) => [0, x, String(i + 1)]), ...av.map((x, i) => [1, x, harf(i)])].forEach(([j, x, ad]) => kenarlar(P).forEach(([a, c], i) => {
+      if ((a[j] - x) * (c[j] - x) > 0 || Math.abs(c[j] - a[j]) < 1e-9) return;
+      const X = H.kay(a, H.fark(c, a), (x - a[j]) / (c[j] - a[j])), e = H.birim(a, c), cs = j ? -e[1] : e[0], g = j ? [Math.sign(cs), 0] : [0, Math.sign(cs)];
+      if (Math.abs(cs) < 0.5 || kolon.some(k => H.uzak(k.q, X) < ARA_EN_AZ)) return;   // cs: cephenin iç dikinin çizgi boyunca bileşeni
+      for (let k = 0; k * ADIM <= KAYMA + 1e-9; k++) {
+        const q = H.kay(X, g, b / 2 / Math.abs(cs) + k * ADIM);
+        if (cekirdekte(q) || !sigar(P, q, e, h, b)) continue;
+        const R = dikdortgen(q, e, h, b);
+        if (engelli(R)) continue;
+        ekle({ q, e, R, ad: `${ad}·${i + 1}`, tur: 'cephe' });
+        return;
+      }
+    }));
+    /* Her dışbükey köşede kolon: tutan yoksa köşeye yaslanır (h uzun komşu kenar boyunca, dış yüzleri iki cepheyle aynı hizada; dar açıda kenar boyunca içeri
+       kayar). Ona YAKIN'dan yakın aks ve cephe kolonları kaldırılır; yakında başka köşe kolonu varsa köşe onunla tutulmuş sayılır */
+    P.forEach((p, i) => {
+      const o = P[(i - 1 + n) % n], s = P[(i + 1) % n], d1 = H.birim(o, p), d2 = H.birim(p, s);
+      if (Math.atan2(H.capraz(d1, d2), H.ic(d1, d2)) < KOSE_ACI) return;                 // içbükey ya da düz
+      if (cekirdekte(p) || kolon.some(k => H.kutuDeger(k.k, [...p, ...p], KOSE) && noktaya(p, k.R) <= KOSE)) return;
+      const aday = [[[-d1[0], -d1[1]], [-d1[1], d1[0]], H.uzak(o, p)], [d2, [-d2[1], d2[0]], H.uzak(p, s)]].sort((x, y) => tutarli(y[2] - x[2], 0));
+      for (const [e, ic] of aday) for (let k = 0; k * ADIM <= KOSE_KAYMA + 1e-9; k++) {
+        const q = H.kay(H.kay(p, e, h / 2 + k * ADIM), ic, b / 2);
+        if (!sigar(P, q, e, h, b)) continue;
+        const R = dikdortgen(q, e, h, b);
+        if (C && ortusur(R, C)) continue;
+        const kR = H.kutuBul(R), yakin = kolon.filter(c => H.kutuDeger(c.k, kR, YAKIN) && aralik(c.R, R) < YAKIN);
+        if (yakin.some(c => c.tur === 'kose')) return;
+        for (const c of yakin) kolon.splice(kolon.indexOf(c), 1);
+        ekle({ q, e, R, ad: 'K' + (i + 1), tur: 'kose' });
+        return;
+      }
+      const w = dunya(p);
+      uyarilar.push(`(${s2(w[0])}; ${s2(w[1])}) köşesine kolon sığmadı.`);
+    });
+    for (const [q, ad] of eksik) if (!kolon.some(k => H.uzak(k.q, q) < ARA_EN_AZ)) uyarilar.push(`${ad} aks kesişimine kolon sığmadı.`);   // yakına cephe ya da köşe kolonu konduysa gerekmez
+
+    /* Çekirdek perdeleri: CEKIRDEK_KENAR'dan uzun her kenar, çekirdeğin içinde, dış yüzü çekirdek sınırında; sığmazsa uçlarından kısalır. Boyu 6t'den kısa
+       kalan perde değil kolondur (TBDY 7.6.1.1); kısa kenarı en az 0,30 m (7.3.1.1) */
+    const perde = [];
+    if (C) C.forEach((a, i) => {
+      const c = C[(i + 1) % C.length], l = H.uzak(a, c);
+      if (l <= CEKIRDEK_KENAR) return;
+      const e = H.birim(a, c), ic = [-e[1], e[0]], o = H.kay(a, e, l / 2);
+      for (let k = 0; l - 2 * k * ADIM > CEKIRDEK_KENAR - 1e-9; k++) {
+        const lw = l - 2 * k * ADIM, kisa = lw < PERDE_BOY * t - 1e-9, w = kisa ? Math.max(t, KOLON_EN_AZ) : t, q = H.kay(o, ic, w / 2);
+        if (!sigar(C, q, e, lw, w) || !sigar(P, q, e, lw, w)) continue;
+        const R = dikdortgen(q, e, lw, w);
+        if (kisa) { ekle({ q, e, R, b: w, h: lw, ad: 'Ç' + (i + 1), tur: 'cekirdek' }); uyarilar.push(`Çekirdekteki ${s2(lw)} m'lik parça kalınlığın 6 katından kısa: perde değil kolon (TBDY 7.6.1.1).`); }
+        else perde.push({ a: H.kay(q, e, -lw / 2), b: H.kay(q, e, lw / 2), t, e, R, tur: 'cekirdek' });
+        return;
+      }
+      uyarilar.push(`Çekirdeğin ${s2(l)} m'lik kenarına perde sığmadı.`);
+    });
+
+    /* Çevre perdeleri (burulmaya karşı): her yönde perdeSayisi perde, o yöne koşut cephelerde, öbür yöndeki iki uca yakın: sırayla alt ve üst uç, katın o uçtaki
+       yarısında, en dıştaki cephe önce. Cephedeki kolonların arasındaki boşluğun ortasına, dış yüzü cepheyle aynı hizada; boşluklardan kat ortasına en yakını
+       önce. Sığmazsa uyarı */
+    for (const j of [0, 1]) {
+      const m = 1 - j, cephe = [[], []], e = j ? V : U;
+      for (const [a, c] of kenarlar(P)) {
+        const l = H.uzak(a, c);
+        if (l < Lp || Math.abs(c[m] - a[m]) > KOSUT * l) continue;
+        const ice = j ? -Math.sign(c[1] - a[1]) : Math.sign(c[0] - a[0]), y = (a[m] + c[m]) / 2, f = { y, ice, x0: Math.min(a[j], c[j]), x1: Math.max(a[j], c[j]), l };
+        if (ice > 0 && y <= Lb[m] / 2 + 1e-9) cephe[0].push(f);
+        if (ice < 0 && y >= Lb[m] / 2 - 1e-9) cephe[1].push(f);
+      }
+      cephe[0].sort((p, r) => tutarli(p.y - r.y, r.l - p.l));
+      cephe[1].sort((p, r) => tutarli(r.y - p.y, r.l - p.l));
+      for (let k = 0; k < adet; k++) {
+        let yeri = null;
+        for (const f of cephe[k % 2]) {
+          const lo = Math.min(f.y, f.y + f.ice * t), hi = Math.max(f.y, f.y + f.ice * t), dolu = [];
+          for (const R of [...kolon.map(c => c.R), ...perde.map(p => p.R), ...(C ? [C] : [])]) {
+            const km = R.map(q => q[m]), kj = R.map(q => q[j]);
+            if (Math.max(...km) > lo + 1e-6 && Math.min(...km) < hi - 1e-6) dolu.push([Math.min(...kj), Math.max(...kj)]);
+          }
+          dolu.sort((p, r) => p[0] - r[0]);
+          const bosluk = [];
+          let x = f.x0;
+          for (const [d0, d1] of dolu) { if (d0 > x) bosluk.push([x, Math.min(d0, f.x1)]); x = Math.max(x, d1); if (x >= f.x1) break; }
+          if (x < f.x1) bosluk.push([x, f.x1]);
+          const orta = bosluk.filter(([p, r]) => r - p >= Lp - 1e-9).map(([p, r]) => (p + r) / 2).sort((p, r) => tutarli(Math.abs(p - Lb[j] / 2) - Math.abs(r - Lb[j] / 2), p - r));
+          for (const xc of orta) {
+            const q = j ? [f.y + f.ice * t / 2, xc] : [xc, f.y + f.ice * t / 2];
+            if (!sigar(P, q, e, Lp, t)) continue;
+            const R = dikdortgen(q, e, Lp, t);
+            if ((C && ortusur(R, C)) || kolon.some(c => ortusur(c.R, R)) || perde.some(p => ortusur(p.R, R))) continue;
+            yeri = { a: H.kay(q, e, -Lp / 2), b: H.kay(q, e, Lp / 2), t, e, R, tur: 'cevre' };
+            break;
+          }
+          if (yeri) break;
+        }
+        if (yeri) perde.push(yeri); else uyarilar.push(`${j ? 'v' : 'u'} yönünde ${k + 1}. çevre perdesi cephede yer bulamadı.`);
+      }
+    }
+
+    /* Perde oranı: her yönde (yon'a 45°'den yakın perdeler u) perde kesiti / kat alanı; ORAN_EN_AZ'dan azsa uyarı */
+    const A = H.alan(F), kesit = [0, 0];
+    for (const p of perde) kesit[Math.abs(p.e[0]) >= Math.abs(p.e[1]) ? 0 : 1] += H.uzak(p.a, p.b) * p.t;
+    const oran = { u: kesit[0] / A, v: kesit[1] / A };
+    for (const ad of ['u', 'v']) if (oran[ad] < ORAN_EN_AZ) uyarilar.push(`${ad} yönünde perde oranı %${s2(oran[ad] * 100)}; en az %${s2(ORAN_EN_AZ * 100)} önerilir.`);
+
+    const aci = e => { const w = [yon[0] * -e[1] + dik[0] * e[0], yon[1] * -e[1] + dik[1] * e[0]]; let x = Math.atan2(w[1], w[0]); if (x < 0) x += Math.PI; return x >= Math.PI - 1e-12 ? x - Math.PI : x; };
+    return {
+      yon, dik, bas, akslar: { u: au, v: av }, cizgiler,
+      kolonlar: kolon.map(c => ({ q: dunya(c.q), b: c.b ?? b, h: c.h ?? h, aci: aci(c.e), ad: c.ad, tur: c.tur })),
+      perdeler: perde.map(p => ({ a: dunya(p.a), b: dunya(p.b), t: p.t, tur: p.tur })),
+      acikliklar, oran, uyarilar,
+    };
+  }
+
+  /* Beklenmedik girdide hata atmaz: boş sonuç ve uyarı döner */
+  const oner = (F, secenek = {}) => { try { return kur(F, secenek); } catch (e) { return bos(`Taşıyıcı önerilemedi (${e.message}).`); } };
+
+  return { oner, KOLON_EN_AZ, KOLON_ALAN, PERDE_EN_AZ, PERDE_BOY, ORAN_EN_AZ };
+})();
+/* DXF yazıcı (R12, AC1009): katmanlar, kapalı ya da açık çoklu çizgi, çizgi, yazı. Birim metre ($INSUNITS 6), Türkçe harfler ANSI_1254 kod sayfasıyla.
+   R12 tutamaksız da açılır (AutoCAD, LibreDWG, ezdxf); sayfanın kendi okuyucusu (Dxf.oku) da okur */
+const DxfYaz = (() => {
+  const TR = { 'Ç': 0xC7, 'Ğ': 0xD0, 'İ': 0xDD, 'Ö': 0xD6, 'Ş': 0xDE, 'Ü': 0xDC, 'ç': 0xE7, 'ğ': 0xF0, 'ı': 0xFD, 'ö': 0xF6, 'ş': 0xFE, 'ü': 0xFC, 'Â': 0xC2, 'â': 0xE2, 'Î': 0xCE, 'î': 0xEE, 'Û': 0xDB, 'û': 0xFB, '²': 0xB2, '°': 0xB0, '·': 0xB7, '×': 0xD7, '±': 0xB1, '–': 0x96 };
+  const bayt = s => Uint8Array.from([...s].map(c => TR[c] ?? (c.charCodeAt(0) < 128 ? c.charCodeAt(0) : 0x3F)));
+  const s6 = x => String(Math.round(x * 1e6) / 1e6);
+  /* katman: [{ad, renk}] (AutoCAD renk numarası); nesne: {tur: 'cokgen', katman, p: [[x, y]], kapali} | {tur: 'cizgi', katman, a, b} |
+     {tur: 'yazi', katman, q, metin, boy, aci (derece), ortala}. Sonuç: DXF baytları */
+  function yaz({ katman = [], nesne = [] } = {}) {
+    const L = [], g = (k, v) => L.push(String(k), String(v));
+    g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1009'); g(9, '$DWGCODEPAGE'); g(3, 'ANSI_1254'); g(9, '$INSUNITS'); g(70, 6); g(0, 'ENDSEC');
+    g(0, 'SECTION'); g(2, 'TABLES'); g(0, 'TABLE'); g(2, 'LAYER'); g(70, katman.length);
+    for (const k of katman) { g(0, 'LAYER'); g(2, k.ad); g(70, 0); g(62, k.renk ?? 7); g(6, 'CONTINUOUS'); }
+    g(0, 'ENDTAB'); g(0, 'ENDSEC');
+    g(0, 'SECTION'); g(2, 'ENTITIES');
+    for (const n of nesne) {
+      if (n.tur === 'cokgen' && n.p && n.p.length > 1) {
+        g(0, 'POLYLINE'); g(8, n.katman); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, n.kapali ? 1 : 0);
+        for (const q of n.p) { g(0, 'VERTEX'); g(8, n.katman); g(10, s6(q[0])); g(20, s6(q[1])); g(30, 0); }
+        g(0, 'SEQEND'); g(8, n.katman);
+      } else if (n.tur === 'cizgi') {
+        g(0, 'LINE'); g(8, n.katman); g(10, s6(n.a[0])); g(20, s6(n.a[1])); g(30, 0); g(11, s6(n.b[0])); g(21, s6(n.b[1])); g(31, 0);
+      } else if (n.tur === 'yazi' && n.metin) {
+        g(0, 'TEXT'); g(8, n.katman); g(10, s6(n.q[0])); g(20, s6(n.q[1])); g(30, 0); g(40, s6(n.boy || 0.3)); g(1, String(n.metin).replace(/[\r\n]+/g, ' ')); g(50, s6(n.aci || 0));
+        if (n.ortala) { g(72, 1); g(11, s6(n.q[0])); g(21, s6(n.q[1])); g(31, 0); g(73, 2); }
+      }
+    }
+    g(0, 'ENDSEC'); g(0, 'EOF');
+    return bayt(L.join('\r\n') + '\r\n');
+  }
+  return { yaz, bayt };
+})();
+/* Kat planı aşamasının çizim alışverişi: DXF çıktısı (katmanlarla) ve senin düzenlediğin DWG ya da DXF'ten geri okuma ("buradan devam et").
+   Katlar yan yana dizilir, her biri kendi çerçevesinde: dış çizgisi A-KAT, üstünde "KAT: <ad>" yazısı (A-KAT-AD). Geri okurken her çerçevedeki
+   çizimler o katın kendi koordinatına döner; çerçeveyi kaydırsan da kat adından bulunur. Birim metre (cm ve mm de okunur). */
+const Asama = (() => {
+  const H = Hesap;
+  const KATMAN = [
+    { ad: 'A-PARSEL', renk: 8 }, { ad: 'A-KAT', renk: 7 }, { ad: 'A-KAT-AD', renk: 7 }, { ad: 'A-CEKIRDEK', renk: 1 }, { ad: 'A-MERDIVEN', renk: 1 }, { ad: 'A-ASANSOR', renk: 1 },
+    { ad: 'A-HOL', renk: 1 }, { ad: 'A-KORIDOR', renk: 2 }, { ad: 'A-GIRIS', renk: 2 }, { ad: 'A-DAIRE', renk: 3 }, { ad: 'A-DAIRE-YAZI', renk: 3 },
+    { ad: 'S-AKS', renk: 4 }, { ad: 'S-AKS-AD', renk: 4 }, { ad: 'S-KOLON', renk: 5 }, { ad: 'S-PERDE', renk: 6 },
+  ];
+  const ARALIK = 12;                                                        // katlar arası boşluk (m)
+  const BIRIM = { m: 1, cm: 0.01, mm: 0.001 };
+  const kutu = p => H.kutuBul(p);
+  const merkez = p => [p.reduce((t, q) => t + q[0], 0) / p.length, p.reduce((t, q) => t + q[1], 0) / p.length];
+  const kolonP = k => { const c = Math.cos(k.aci || 0), s = Math.sin(k.aci || 0), b = k.b / 2, h = k.h / 2; return [[-b, -h], [b, -h], [b, h], [-b, h]].map(([x, y]) => [k.q[0] + x * c - y * s, k.q[1] + x * s + y * c]); };
+  const perdeP = w => { const u = H.birim(w.a, w.b), n = [-u[1] * w.t / 2, u[0] * w.t / 2]; return [[w.a[0] - n[0], w.a[1] - n[1]], [w.b[0] - n[0], w.b[1] - n[1]], [w.b[0] + n[0], w.b[1] + n[1]], [w.a[0] + n[0], w.a[1] + n[1]]]; };
+
+  /* katlar: [{ad, F, leke (Leke.plan sonucu), tasiyici (Tasiyici.oner sonucu), etiket: {id: yazı}}]; parsel: halka ya da null.
+     Sonuç: {katman, nesne (DxfYaz.yaz girdisi), cerceve: [{ad, dx}]} */
+  function cikti({ katlar = [], parsel = null } = {}) {
+    const nesne = [], cerceve = [], ekle = (katman, p, kapali = true) => p && p.length > 1 && nesne.push({ tur: 'cokgen', katman, p, kapali });
+    let imlec = katlar.length ? kutu(katlar[0].F)[0] : 0;
+    for (const k of katlar) {
+      const [x0, , x1, y1] = kutu(k.F), dx = imlec - x0, T = p => (p ? p.map(q => [q[0] + dx, q[1]]) : null);
+      imlec += x1 - x0 + ARALIK;
+      cerceve.push({ ad: k.ad, dx });
+      if (parsel) ekle('A-PARSEL', T(parsel));
+      ekle('A-KAT', T(k.F));
+      nesne.push({ tur: 'yazi', katman: 'A-KAT-AD', q: [x0 + dx, y1 + 2], metin: `KAT: ${k.ad}`, boy: 0.8 });
+      const L = k.leke;
+      if (L && L.cekirdek) {
+        ekle('A-CEKIRDEK', T(L.cekirdek.dis)); ekle('A-MERDIVEN', T(L.cekirdek.merdiven)); ekle('A-ASANSOR', T(L.cekirdek.asansor)); ekle('A-HOL', T(L.cekirdek.hol));
+        for (const h of L.koridor || []) if (H.imzali(h) > 0) ekle('A-KORIDOR', T(h));
+        if (L.giris) ekle('A-GIRIS', T(L.giris.hol));
+        for (const d of L.daireler) for (const h of d.parca) if (H.imzali(h) > 0) {
+          ekle('A-DAIRE', T(h));
+          const f = H.ferahYer ? H.ferahYer([h]) : null, q = f ? f.q : merkez(h);
+          nesne.push({ tur: 'yazi', katman: 'A-DAIRE-YAZI', q: [q[0] + dx, q[1]], metin: (k.etiket && k.etiket[d.id]) || d.id, boy: 0.45, ortala: true });
+        }
+      }
+      const S = k.tasiyici;
+      if (S) {
+        for (const c of S.cizgiler || []) { nesne.push({ tur: 'cizgi', katman: 'S-AKS', a: [c.a[0] + dx, c.a[1]], b: [c.b[0] + dx, c.b[1]] }); nesne.push({ tur: 'yazi', katman: 'S-AKS-AD', q: [c.b[0] + dx, c.b[1]], metin: c.ad, boy: 0.5, ortala: true }); }
+        for (const c of S.kolonlar || []) ekle('S-KOLON', T(kolonP(c)));
+        for (const w of S.perdeler || []) ekle('S-PERDE', T(perdeP(w)));
+      }
+    }
+    return { katman: KATMAN, nesne, cerceve };
+  }
+
+  /* Geri okuma. sonuc: Dxf.oku sonucu ({birim, sayfa: [{katman, cizgi, yazi}]}); katlar: [{ad, F}] beklenen katlar.
+     Sonuç: {katlar: {ad: {cekirdek, daireler: [{id, p}], koridor: [p], kolon: [p], perde: [p], aks: [[a, b]]}}, uyari} */
+  function oku(sonuc, katlar = []) {
+    const uyari = [], s = sonuc && sonuc.sayfa && sonuc.sayfa[0];
+    if (!s) return { katlar: {}, uyari: ['Çizim okunamadı.'] };
+    const o = BIRIM[sonuc.birim] ?? 1, ad = i => (s.katman[i] ? String(s.katman[i].ad).toUpperCase() : '');
+    const cizgi = s.cizgi.map(([k, kapali, d]) => ({ katman: ad(k), kapali, p: Array.from({ length: d.length / 2 }, (_, i) => [d[2 * i] * o, d[2 * i + 1] * o]) }));
+    const yazi = s.yazi.map(([k, m, x, y]) => ({ katman: ad(k), metin: String(m).trim(), q: [x * o, y * o] }));
+    const ic = (q, b, pay) => q[0] >= b[0] - pay && q[0] <= b[2] + pay && q[1] >= b[1] - pay && q[1] <= b[3] + pay;
+    const cerceveler = cizgi.filter(c => c.katman === 'A-KAT' && c.kapali && c.p.length > 2).map(c => {
+      const b = kutu(c.p), y = yazi.find(t => t.katman === 'A-KAT-AD' && ic(t.q, b, 4) && /^KAT\s*:/i.test(t.metin));
+      return { c, b, ad: y ? y.metin.replace(/^KAT\s*:\s*/i, '').trim() : null };
+    });
+    if (!cerceveler.length) return { katlar: {}, uyari: ['Çizimde A-KAT katmanında kat çizgisi yok; bu sayfanın verdiği DXF üstünde düzenleyip geri ver.'] };
+    const sonucK = {};
+    for (const k of katlar) {
+      const f = cerceveler.find(x => x.ad === k.ad) || (cerceveler.length === 1 && katlar.length === 1 ? cerceveler[0] : null);
+      if (!f) continue;
+      const kb = kutu(k.F), dx = f.b[0] - kb[0], dy = f.b[1] - kb[1], geri = p => p.map(q => [q[0] - dx, q[1] - dy]), burada = c => ic(merkez(c.p), f.b, 1.5);
+      const kapali = katman => cizgi.filter(c => c.katman === katman && c.kapali && c.p.length > 2 && burada(c));
+      const cek = kapali('A-CEKIRDEK');
+      sonucK[k.ad] = {
+        cekirdek: cek.length ? geri(cek.reduce((e, c) => (Math.abs(H.alan(c.p)) > Math.abs(H.alan(e.p)) ? c : e)).p) : null,
+        daireler: kapali('A-DAIRE').map(c => { const y = yazi.find(t => t.katman === 'A-DAIRE-YAZI' && H.icinde(t.q, c.p)); return { id: y ? y.metin.split(/\s+/)[0] : null, p: geri(c.p) }; }),
+        koridor: kapali('A-KORIDOR').map(c => geri(c.p)),
+        kolon: kapali('S-KOLON').map(c => geri(c.p)),
+        perde: kapali('S-PERDE').map(c => geri(c.p)),
+        aks: cizgi.filter(c => c.katman === 'S-AKS' && !c.kapali && c.p.length === 2 && burada(c)).map(c => geri(c.p)),
+      };
+      const d = sonucK[k.ad].daireler, adsiz = d.filter(x => !x.id).length, ayni = d.map(x => x.id).filter((id, i, l) => id && l.indexOf(id) !== i);
+      if (adsiz) uyari.push(`${k.ad}: ${adsiz} daire lekesinin içinde A-DAIRE-YAZI katmanında numara yok.`);
+      if (ayni.length) uyari.push(`${k.ad}: aynı numaralı lekeler: ${[...new Set(ayni)].join(', ')}.`);
+    }
+    const bulunmayan = katlar.filter(k => !sonucK[k.ad]).map(k => k.ad);
+    if (bulunmayan.length && Object.keys(sonucK).length) uyari.push(`Çizimde olmayan katlar: ${bulunmayan.join(', ')}; onlar hesaptan kalır.`);
+    return { katlar: sonucK, uyari };
+  }
+
+  return { cikti, oku, kolonP, perdeP, KATMAN, ARALIK };
+})();
 /* DwgOku: DWG'yi tarayıcıda DXF'e çevirir. Sitede kullanılır (yerel sayfada DWG'yi sunucu.py, bilgisayardaki AutoCAD'le çevirir); çıkan DXF sayfanın kendi
    DXF okuyucusuna (Dxf.oku) gider, çizimin gerisi DXF'teki gibidir. Çeviriyi LibreDWG yapar: npm @mlightcad/libredwg-web 0.9.15'in WebAssembly derlemesi
    (GPL-3.0; kaynak ve lisans sayfanın yanındaki dwg/ klasöründe, KAYNAK.md ve LICENSE). Kitaplık yalnız DWG açılınca yüklenir: yükleyici 110 KB,
@@ -4880,7 +5729,7 @@ const NotOku = (() => {
    gitmez; ilk giriş şifreyi belirler. Yerelde tutulan sınır (en son 50 onay, 50 kat girdisi) yalnız bu tarayıcının sınırıdır, veri tabanından silmez. */
 const Depo = (() => {
   'use strict';
-  const HARITA = { onay: 'parsel-onay', kat: 'parsel-kat' };         // anahtar → kayıt haritası tutan türler (localStorage adı)
+  const HARITA = { onay: 'parsel-onay', kat: 'parsel-kat', plan: 'parsel-plan' };      // anahtar → kayıt haritası tutan türler (localStorage adı); plan: kat planı aşamasının girdileri
   const AYAR = { dik: 'parsel-dik' };                                 // 'ayar' türünün tek değerli kayıtları
   const OTURUM = 'parsel-oturum', DURUM = 'parsel-depo', TUZ = 'agca.studio/parsel/v1';
   let api = '', jeton = null, durum = { rev: 0, kirli: {} }, zamanlayici = null, suren = null, ilk = null, izliyor = false;
@@ -5029,7 +5878,13 @@ const Depo = (() => {
   const bilgi = () => ({ girisli: !!jeton, api, son: { ...son }, bekleyen: Object.keys(durum.kirli).length });
   const dinle = f => { dinleyen.add(f); return () => dinleyen.delete(f); };
 
-  return { kur, ilkHazir, haritaYaz, ayarYaz, esitle, giris, cikis, sifreVar, bilgi, dinle, HARITA };
+  /* Kat planı ajanları (Claude, sitenin Worker'ında): girişliyken. durum: anahtar var mı, bugünkü harcama; ajan: {cikti, kullanim, model, durum} */
+  const girisli = () => { if (!jeton) { const e = new Error('Ajan için giriş gerekli: Kayıtlar → Giriş.'); e.durum = 401; throw e; } };
+  async function ajanDurum() { girisli(); return istek('/ajan'); }
+  async function ajan(ad, girdi) { girisli(); return istek('/ajan', { ajan: ad, girdi }); }
+  const girisVar = () => !!jeton;
+
+  return { kur, ilkHazir, haritaYaz, ayarYaz, esitle, giris, cikis, sifreVar, bilgi, dinle, ajan, ajanDurum, girisVar, HARITA };
 })();
 /* Ekran: sorgu formu, şematik çizim ve kapalı duran bilgi paneli */
 (() => {
@@ -5457,10 +6312,10 @@ const Depo = (() => {
       : ['Parsel sınırı ve komşu parseller Üsküdar Belediyesi kaydından, bilgi amaçlı. Kaldırım 1 m, şematik.']));
     sigdir();
     if (!K.elle) notlar(K.plan.alani.find(p => !p.bitis) || K.plan.alani[0]);
-    const iki = acilista2 && !!onay;
-    acilista2 = false;
-    if (!iki && history.state && history.state.sayfa === 'kutle') history.replaceState(null, '', location.href);
-    sayfaGoster(iki ? 2 : 1, false);
+    const iki = acilista2 && !!onay, uc = iki && acilisPlan;
+    acilista2 = acilisPlan = false;
+    if (!iki && history.state && (history.state.sayfa === 'kutle' || history.state.sayfa === 'plan')) history.replaceState(null, '', location.href);
+    sayfaGoster(uc ? 3 : iki ? 2 : 1, false);
   }
 
   /* ---------- Bilgi tabloları ---------- */
@@ -6018,8 +6873,9 @@ const Depo = (() => {
     d.textContent = onay ? 'Onaylandı' : 'Onaya sun';
     d.classList.toggle('onayli', !!onay);
     d.title = onay ? `Mimar onayı, ${saat(onay.zaman)}` : 'Sınırı, imar değerlerini, oturumu, binayı ve kotları mimarın onayına sun';
-    $('asama2').disabled = !onay;
+    $('asama2').disabled = $('asama3').disabled = !onay;
     $('asama2').title = onay ? 'Kütlenin yolla ilişkisi' : 'Önce parseli onayla';
+    $('asama3').title = onay ? 'Hisseye göre leke kat planı, çekirdek ve taşıyıcı' : 'Önce parseli onayla';
   }
   function onayGit() {
     acik = 'onay';
@@ -6764,7 +7620,7 @@ const Depo = (() => {
      Arazi ölçülerin üçgen ağıdır; yol, kaldırım, parseller ve eş yükselti eğrileri onun üstüne doku olarak serilir. Ölçü olmayan yerde arazi çizilmez.
      Kütle ±0,00'dan saçağa; ±0,00'ın altında tabii zemine inen yüzü koyu. Model WebGL ile, yazılar üstteki SVG'de */
   const kKutu = $('kKutu'), kTuval = $('kTuval'), kSvg = $('kYazi'), kKesitSvg = $('kKesit'), kPlanlar = $('kPlanlar');
-  let sayfa = 1, acilista2 = !!(history.state && history.state.sayfa === 'kutle');      // yenilenen sayfa ikinci sayfadaydıysa, onay duruyorsa oraya döner
+  let sayfa = 1, acilista2 = !!(history.state && (history.state.sayfa === 'kutle' || history.state.sayfa === 'plan')), acilisPlan = !!(history.state && history.state.sayfa === 'plan');      // yenilenen sayfa ikinci ya da üçüncü sayfadaydıysa, onay duruyorsa oraya döner
   let kM = null, kS = null, kGl = null, kAcik = 'katlar', kKaldirim = null, kDoku = null;  // kM: Arazi.model, kS: sahne, kKaldirim: elle verilen kaldırım yüksekliği, kDoku: kayıt değişmedikçe aynı doku
   let kGirdi = null, kGorunum = '3b', kKomsuGoster = true;                                   // kKomsuGoster: 3B'de komşu kütleleri                                                         // kGirdi: bu parselin kat girdisi; kGorunum: '3b' | 'kesit' | 'plan'
   const kKesitAyar = { tur: 'A', yer: 0.5 };                                                  // A: kot alınan yola dik, B: ona koşut; yer 0–1: 0,5 binanın ortası, sol yarısı yol tarafına, sağ yarısı arkaya
@@ -6775,15 +7631,21 @@ const Depo = (() => {
   /* ---------- Sayfa geçişi ----------
      İkinci sayfa yalnız onaylı kayıtta açılır; açılınca tarayıcının geçmişine bir adım eklenir, geri tuşu birinci sayfaya döner */
   function sayfaGoster(n, gecmis = true) {
-    if (n === 2 && !(kayit && onay)) n = 1;
+    if (n >= 2 && !(kayit && onay)) n = 1;
     sayfa = n;
     $('asama').hidden = !kayit;
-    for (const [d, k] of [[$('asama1'), 1], [$('asama2'), 2]]) k === n ? d.setAttribute('aria-current', 'step') : d.removeAttribute('aria-current');
-    $('asama2').disabled = !(kayit && onay);
+    for (const [d, k] of [[$('asama1'), 1], [$('asama2'), 2], [$('asama3'), 3]]) k === n ? d.setAttribute('aria-current', 'step') : d.removeAttribute('aria-current');
+    $('asama2').disabled = $('asama3').disabled = !(kayit && onay);
     $('asama2').title = kayit && onay ? 'Kütlenin yolla ilişkisi' : 'Önce parseli onayla';
+    $('asama3').title = kayit && onay ? 'Hisseye göre leke kat planı, çekirdek ve taşıyıcı' : 'Önce parseli onayla';
     $('is').hidden = !kayit || n !== 1;
     $('kutle').hidden = n !== 2;
-    if (gecmis && n === 2 && !(history.state && history.state.sayfa === 'kutle')) history.pushState({ sayfa: 'kutle' }, '');
+    $('plan').hidden = n !== 3;
+    if (gecmis && n >= 2) {                                                // ikinci ve üçüncü sayfa birincinin üstünde tek adım: geri tuşu birinciye döner
+      const ad = n === 2 ? 'kutle' : 'plan', st = history.state && history.state.sayfa;
+      if (st === 'kutle' || st === 'plan') { if (st !== ad) history.replaceState({ sayfa: ad }, ''); } else history.pushState({ sayfa: ad }, '');
+    }
+    if (n === 3) planKur();
     if (n === 2) {
       kutleKur(); kBak.oto = true; yoldanBak(); kutleCiz();
       if (!kGirdi.kayitli && !kGirdi.panel && $('kBilgi').hidden) { kGirdi.panel = true; kAcik = 'katlar'; kBilgiYaz(); $('kBilgiAc').click(); }       // ilk açılışta kat girdisi önde
@@ -6806,7 +7668,7 @@ const Depo = (() => {
     kBak.e = kS && kS.cevre.komsu.kutle.length ? 0.82 : 0.6;               // komşular varken yukarıdan: karşıdakiler binanın önünü kapatmasın
   }
   function birinciyeDon() {
-    if (history.state && history.state.sayfa === 'kutle') history.back();                // popstate birinci sayfayı açar
+    if (history.state && (history.state.sayfa === 'kutle' || history.state.sayfa === 'plan')) history.back();      // popstate birinci sayfayı açar
     else sayfaGoster(1, false);
   }
 
@@ -8355,8 +9217,364 @@ void main() { gl_FragColor = U > 0.5 ? vec4(texture2D(D, vu).rgb * vr.rgb, 1.0) 
   });
   $('asama1').addEventListener('click', () => { if (sayfa !== 1) birinciyeDon(); });
   $('asama2').addEventListener('click', () => { if (sayfa !== 2) sayfaGoster(2); });
-  window.addEventListener('popstate', o => { if (!kayit) return; sayfaGoster(o.state && o.state.sayfa === 'kutle' ? 2 : 1, false); });
+  $('asama3').addEventListener('click', () => { if (sayfa !== 3) sayfaGoster(3); });
+  window.addEventListener('popstate', o => { if (!kayit) return; sayfaGoster(o.state && o.state.sayfa === 'kutle' ? 2 : o.state && o.state.sayfa === 'plan' ? 3 : 1, false); });
   new ResizeObserver(() => { if (sayfa === 2) kutleCiz(); }).observe(kKutu);
+
+  /* ---------- Üçüncü sayfa: kat planı (leke) ----------
+     Onaylanan kütlenin katlarına hisse ve talebe göre daire programı (Program), ortak alanda şematik çekirdek ve hisseye göre boyutlanmış daire lekeleri
+     (Leke; dairelerin iç çözümü sonraki aşamada), betonarme aks, kolon ve perde önerisi (Tasiyici). Üç ajan (Claude, sitenin Worker'ında) yargı gereken
+     yerde karar verir: hisse (biçim, yerleşim), leke (çekirdek yeri, diziliş), taşıyıcı (açıklık, kolon, perde); geometriyi her zaman hesap kurar.
+     Her aşamanın çıktısı DXF (yerelde DWG da) ve program tablosu; senin düzenlediğin DWG ya da DXF içeri alınıp oradan devam edilir. */
+  const pSvg = $('pCizim');
+  let pDurum = null, pSonuc = null, pKat = null, pTasiyiciGoster = true, pMesaj = {}, pMesgul = null;
+  const pKacis = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const planKayitlari = () => { try { const s = JSON.parse(localStorage.getItem(Depo.HARITA.plan)); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; } catch { return {}; } };
+  const PLAN_ILK = () => ({ hisseMetin: '', muteahhit: 0, hedef: 'oran', katsayi: 1, enCok: Program.EN_COK, talep: '', aciklik: 6, kolon: { b: 0.3, h: 0.6 }, ajan: {}, ice: null });
+  function planOku() { const s = planKayitlari()[binaAnahtari()]; pDurum = { ...PLAN_ILK(), ...(s || {}) }; pDurum.ajan = pDurum.ajan || {}; }
+  function planSakla() {
+    const s = planKayitlari();
+    s[binaAnahtari()] = { ...pDurum, zaman: Date.now() };
+    for (const a of Object.keys(s).sort((x, y) => (s[y].zaman || 0) - (s[x].zaman || 0)).slice(100)) delete s[a];
+    Depo.haritaYaz('plan', s);
+  }
+
+  /* Katın yol kenarı: kenarlarından yola koşut ve en yakın olanı (yoksa Leke en uzun kenarı alır) */
+  function yolKenariBul(F, yollar) {
+    const P = tersYon(F);
+    let en = null;
+    P.forEach((a, i) => {
+      const b = P[(i + 1) % P.length], L = H.uzak(a, b);
+      if (L < 1) return;
+      const u = H.birim(a, b), c = H.kay(a, H.fark(b, a), 0.5);
+      for (const [p, q] of yollar) {
+        const v = H.birim(p, q);
+        if (Math.abs(u[0] * v[0] + u[1] * v[1]) < 0.9) continue;
+        const d = H.parcada(c, p, q)[1];
+        if (!en || d < en.d - 0.05 || (Math.abs(d - en.d) <= 0.05 && L > en.L)) en = { d, L, a, b };
+      }
+    });
+    return en ? [en.a, en.b] : null;
+  }
+  /* İçeri alınan dikdörtgenden kolon ({q, b, h, aci}) ve perde ({a, b, t}) */
+  const dikdortgenden = p => { const c = [p.reduce((t, q) => t + q[0], 0) / p.length, p.reduce((t, q) => t + q[1], 0) / p.length], b = H.uzak(p[0], p[1]), h = H.uzak(p[1], p[2] || p[1]); return { q: c, b, h, aci: Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]) }; };
+  const perdeden = p => { const k = dikdortgenden(p), uzun = k.b >= k.h, L = Math.max(k.b, k.h) / 2, a = uzun ? k.aci : k.aci + Math.PI / 2, u = [Math.cos(a), Math.sin(a)]; return { a: [k.q[0] - u[0] * L, k.q[1] - u[1] * L], b: [k.q[0] + u[0] * L, k.q[1] + u[1] * L], t: Math.min(k.b, k.h) }; };
+
+  /* Hesap: program → tipik katta leke (çekirdek) → öbür katlar aynı çekirdekle → program gerçek ortak alanla → leke yeniden → taşıyıcı.
+     Hisse tablosu yoksa çekirdek ve taşıyıcı geçici iki daireyle kurulur (taşıyıcı hisseyi beklemez) */
+  function planHesap() {
+    if (!kayit || !onay) return null;
+    if (!kM || !kGirdi || kGirdi.anahtar !== binaAnahtari()) kutleHesap();
+    const m = kM && kM.kutle[0];
+    if (!m) return { uyari: ['Onaylanan kayıtta bina yok; kat planı için önce oturumu çiz ve onayla.'], katlar: [] };
+    const B = kayit.birlesik[m.bi] || kayit.birlesik[0], yollar = yolKenarlari(B), l = m.dizi.kat;
+    const katlar = l.map((k, j) => ({ j, ad: k.ad, tur: k.tur })).filter(k => k.tur !== 'bodrum').map(k => ({ ...k, F: tersYon(m.katTaban[k.j]), alan: Math.abs(H.alan(m.katTaban[k.j])) }));
+    if (!katlar.length) return { uyari: ['Katlar\'da daire girecek kat yok (zemin ya da normal kat).'], katlar: [], m, B };
+    const hs = Program.hisseOku(pDurum.hisseMetin), gecici = !hs.hisse.length, uyari = [...hs.uyari];
+    if (kM.kutle.length > 1) uyari.push(`Kayıtta ${kM.kutle.length} bina var; kat planı yalnız birincisi için.`);
+    const aH = pDurum.ajan.hisse && pDurum.ajan.hisse.cikti, aL = pDurum.ajan.leke && pDurum.ajan.leke.cikti, aT = pDurum.ajan.tasiyici && pDurum.ajan.tasiyici.cikti;
+    const yerlesim = {};
+    if (aH && Array.isArray(aH.yerlesim)) for (const y of aH.yerlesim) { const k = katlar.findIndex(x => x.ad === y.kat); if (k >= 0) yerlesim[String(y.malik).replace(/^D/i, '')] = k; }
+    const tipik = Math.max(0, katlar.findIndex(k => k.tur === 'normal'));
+    const ice = pDurum.ice && pDurum.ice.katlar || {}, iceK = Object.values(ice).map(x => x.cekirdek).find(Boolean);
+    for (const [ad, x] of Object.entries(ice)) {                           // içeri aldığın çizimdeki yerleşim (senin son düzenlemen) ajanınkinin de üstünde
+      const k = katlar.findIndex(z => z.ad === ad);
+      if (k >= 0) for (const d of x.daireler || []) { const m = /^D(.+)$/i.exec(d.id || ''); if (m) yerlesim[m[1]] = k; }
+    }
+    const dz = ad => { const x = aL && Array.isArray(aL.dizilis) && aL.dizilis.find(z => z.kat === ad); return x ? { on: x.on, arka: x.arka } : null; };
+    const cekirdekYer = aL && aL.cekirdek && (aL.cekirdek.konum !== 'otomatik' || aL.cekirdek.derinlik !== 'otomatik') ? aL.cekirdek : null;
+    let ortak = katlar.map(() => Program.ORTAK), prog = null, leke = [], K = null;
+    for (let tur = 0; tur < 2; tur++) {
+      prog = gecici ? null : Program.kur({ hisse: hs.hisse, katlar: katlar.map(k => ({ ad: k.ad, brut: k.alan })), ortak, muteahhit: pDurum.muteahhit, hedef: pDurum.hedef, katsayi: pDurum.katsayi, enCok: pDurum.enCok, yerlesim });
+      const daireleri = ki => (gecici ? [{ id: 'A', alan: 1 }, { id: 'B', alan: 1 }] : prog.daireler.filter(d => d.kat === ki).map(d => ({ id: d.id, alan: d.alan })));
+      const ilk = Leke.plan(katlar[tipik].F, daireleri(tipik), { yol: yolKenariBul(katlar[tipik].F, yollar), dizilis: gecici ? null : dz(katlar[tipik].ad), cekirdekYer, cekirdek: iceK ? { dis: iceK, ozel: true } : null, zemin: katlar[tipik].tur === 'zemin', izler: katlar.map(k => k.F) });
+      K = ilk.cekirdek;
+      leke = katlar.map((k, ki) => (ki === tipik ? ilk : Leke.plan(k.F, daireleri(ki), { yol: yolKenariBul(k.F, yollar), cekirdek: K ? { dis: K.dis, ozel: K.ozel } : null, dizilis: gecici ? null : dz(k.ad), zemin: k.tur === 'zemin' })));
+      ortak = leke.map(L => (L.cekirdek ? L.cekirdek.alan + (L.koridor || []).reduce((t, h) => t + H.imzali(h), 0) + (L.giris ? Math.abs(H.alan(L.giris.hol)) : 0) : Program.ORTAK));
+      if (gecici) break;
+    }
+    /* içeri alınan lekeler (senin çiziminden): o katta hesabın yerine; alanlar ölçülür, hedefle karşılaştırılır */
+    katlar.forEach((k, ki) => {
+      const x = ice[k.ad];
+      if (!x || !x.daireler || !x.daireler.length) return;
+      const hedefi = id => { const d = prog && prog.daireler.find(z => z.id === id); return d ? d.alan : null; };
+      const L = leke[ki];
+      leke[ki] = { ...L, cekirdek: x.cekirdek ? { ...(L.cekirdek || {}), dis: x.cekirdek, merdiven: null, asansor: null, hol: null, alan: Math.abs(H.alan(x.cekirdek)), ozel: true } : L.cekirdek, koridor: x.koridor || [], giris: null,
+        daireler: x.daireler.map(d => { const alan = Math.abs(H.alan(d.p)), h = hedefi(d.id); return { id: d.id || '?', parca: [H.imzali(d.p) > 0 ? d.p : [...d.p].reverse()], alan, hedef: h, fark: h ? alan / h - 1 : null, cekirdege: true }; }),
+        uyari: [`Lekeler senin çiziminden (${pDurum.ice.ad || 'DWG'}).`, ...(prog ? prog.daireler.filter(d => d.kat === ki && !x.daireler.some(z => z.id === d.id)).map(d => `${d.id} çizimde yok.`) : [])], ice: true };
+    });
+    /* taşıyıcı: oturum (zemin tabanı) üstünde, çekirdek perdeleriyle; içeri alınmışsa senin kolonların ve perdelerin */
+    const iceT = pDurum.ice && pDurum.ice.tasiyici;
+    let tas;
+    if (iceT && (iceT.kolon.length || iceT.perde.length)) tas = { kolonlar: iceT.kolon.map(dikdortgenden), perdeler: iceT.perde.map(perdeden), cizgiler: iceT.aks.map((p, i) => ({ ad: String(i + 1), a: p[0], b: p[1] })), acikliklar: { u: [], v: [] }, oran: { u: 0, v: 0 }, uyarilar: [`Taşıyıcı senin çiziminden (${pDurum.ice.ad || 'DWG'}).`], ice: true };
+    else {
+      const sec = { cekirdek: K ? K.dis : null, aciklik: pDurum.aciklik, kolon: pDurum.kolon };
+      if (aT) Object.assign(sec, { aciklik: aT.aciklik, enCok: aT.enCok, kolon: aT.kolon, perdeKalinlik: aT.perdeKalinlik, perdeUzunluk: aT.perdeUzunluk, perdeSayisi: aT.perdeSayisi });
+      const y = yolKenariBul(tersYon(m.taban[0]), yollar);
+      if (y) sec.yon = H.birim(y[0], y[1]);
+      try { tas = Tasiyici.oner(tersYon(m.taban[0]), sec); } catch (h) { console.error(h); tas = { kolonlar: [], perdeler: [], cizgiler: [], acikliklar: { u: [], v: [] }, oran: { u: 0, v: 0 }, uyarilar: ['Taşıyıcı hesaplanamadı.'] }; }
+    }
+    if (pKat === null || pKat >= katlar.length) pKat = tipik;
+    return { m, B, yollar, katlar, tipik, hisse: hs.hisse, gecici, prog, leke, K, tas, uyari };
+  }
+
+  /* ---------- Çizim: seçilen kat ---------- */
+  function planCiz() {
+    const S = pSonuc;
+    $('pKatlar').innerHTML = '';
+    if (!S || !S.katlar.length) { pSvg.innerHTML = ''; $('pAlt').textContent = S && S.uyari.length ? S.uyari[0] : ''; return; }
+    S.katlar.forEach((k, ki) => $('pKatlar').append(e('button', { type: 'button', class: 'd', 'aria-pressed': String(ki === pKat), onclick: () => { pKat = ki; planCiz(); } }, k.ad)));
+    const k = S.katlar[pKat], L = S.leke[pKat], T = S.tas, P = S.B.sinir;
+    const kb = H.kutuBul([...P, ...k.F]), pay = 2, w = kb[2] - kb[0] + 2 * pay, h = kb[3] - kb[1] + 2 * pay;
+    const px = q => [(q[0] - kb[0] + pay).toFixed(3), (kb[3] - q[1] + pay).toFixed(3)], yol = l => l.filter(p => p && p.length > 1).map(p => 'M' + p.map(q => px(q).join(' ')).join('L') + 'Z').join('');
+    const c = [], yazi = [], boy = Math.max(w, h) / 70;
+    c.push(`<path class="pl-parsel" d="${yol([P])}"/>`, `<path class="pl-kat" d="${yol([k.F])}"/>`);
+    if (L && L.daireler) for (const d of L.daireler) {
+      const mut = /^M/.test(d.id), gec = S.gecici;
+      c.push(`<path class="pl-daire${mut ? ' pl-mut' : ''}${gec ? ' pl-gecici' : ''}" d="${yol(d.parca.filter(p => H.imzali(p) > 0))}"/>`);
+      const en = d.parca.filter(p => H.imzali(p) > 0).reduce((e2, p) => (H.imzali(p) > H.imzali(e2) ? p : e2), d.parca[0]);
+      if (en && !gec) { const f = H.ferahYer([en]), q = px(f ? f.q : en[0]); yazi.push(`<text class="pl-yazi" x="${q[0]}" y="${q[1]}" font-size="${(boy * 1.1).toFixed(2)}">${pKacis(d.id)}</text><text class="pl-yazi2" x="${q[0]}" y="${(+q[1] + boy * 1.25).toFixed(3)}" font-size="${(boy * 0.85).toFixed(2)}">${sayi(d.alan, 1)} m²${d.hedef ? ` / ${sayi(d.hedef, 1)}` : ''}</text>`); }
+    }
+    if (L && L.koridor) c.push(`<path class="pl-koridor" d="${yol(L.koridor.filter(p => H.imzali(p) > 0))}"/>`);
+    if (L && L.giris) c.push(`<path class="pl-giris" d="${yol([L.giris.hol])}"/>`);
+    if (L && L.cekirdek) {
+      c.push(`<path class="pl-cekirdek" d="${yol([L.cekirdek.dis])}"/>`);
+      if (L.cekirdek.merdiven) c.push(`<path class="pl-merdiven" d="${yol([L.cekirdek.merdiven])}"/>`, `<path class="pl-asansor" d="${yol([L.cekirdek.asansor])}"/>`);
+      if (L.cekirdek.asansor) { const a = L.cekirdek.asansor; c.push(`<path class="pl-asansor-x" d="M${px(a[0]).join(' ')}L${px(a[2]).join(' ')}M${px(a[1]).join(' ')}L${px(a[3]).join(' ')}"/>`); }
+    }
+    if (L && L.giris && L.giris.nokta) { const q = px(L.giris.nokta); yazi.push(`<text class="pl-giris-yazi" x="${q[0]}" y="${(+q[1] + boy * 1.6).toFixed(3)}" font-size="${(boy * 0.9).toFixed(2)}">giriş ▲</text>`); }
+    if (pTasiyiciGoster && T) {
+      for (const a of T.cizgiler || []) c.push(`<path class="pl-aks" d="M${px(a.a).join(' ')}L${px(a.b).join(' ')}"/>`);
+      for (const kol of T.kolonlar || []) c.push(`<path class="pl-kolon" d="${yol([Asama.kolonP(kol)])}"/>`);
+      for (const pe of T.perdeler || []) c.push(`<path class="pl-perde" d="${yol([Asama.perdeP(pe)])}"/>`);
+      for (const a of T.cizgiler || []) { const q = px(a.b); yazi.push(`<text class="pl-aks-ad" x="${q[0]}" y="${q[1]}" font-size="${(boy * 0.8).toFixed(2)}">${pKacis(a.ad)}</text>`); }
+    }
+    pSvg.setAttribute('viewBox', `0 0 ${w.toFixed(2)} ${h.toFixed(2)}`);
+    pSvg.setAttribute('aria-label', `${k.ad}: leke kat planı`);
+    pSvg.innerHTML = c.join('') + yazi.join('');
+    const top = L && L.daireler ? L.daireler.length : 0;
+    $('pAlt').textContent = S.gecici ? `${k.ad} · hisse tablosu yok: çekirdek ve taşıyıcı geçici iki daireyle kuruldu · şematik, bilgi amaçlı.`
+      : `${k.ad} · ${top} daire · çekirdek ${L && L.cekirdek ? sayi(L.cekirdek.alan, 1) + ' m²' : '–'} · ${S.prog.ozet.daire} daire toplam (${S.prog.ozet.malik} malik, ${S.prog.ozet.muteahhit} müteahhit) · şematik, bilgi amaçlı.`;
+  }
+
+  /* ---------- Bilgiler ---------- */
+  function planBilgiYaz() {
+    const S = pSonuc, ic = [], panel = $('pBilgi');
+    const konu = (anahtar, baslik, ozet, icerik, acik = false) => e('details', { 'data-konu': anahtar, open: acik ? '' : null }, e('summary', null, e('b', null, baslik), e('span', null, ozet)), e('div', { class: 'ic' }, ...icerik));
+    const girdi = (id, etiket, deger, olay, ek = {}) => e('label', { class: 'p-alan' }, e('span', null, etiket), e('input', { id, type: 'text', inputmode: 'decimal', autocomplete: 'off', value: deger, onchange: olay, ...ek }));
+    const ajanDugme = (ad, yazi) => e('button', { type: 'button', class: 'd p-ajan', 'data-ajan': ad, disabled: pMesgul ? '' : null, onclick: () => ajanSor(ad) }, pMesgul === ad ? 'Ajan düşünüyor…' : yazi);
+    const ajanCikti = ad => {
+      const a = pDurum.ajan[ad], l = [];
+      if (pMesaj[ad]) l.push(dikkat(pMesaj[ad]));
+      if (!a || !a.cikti) return l;
+      const c = a.cikti, satir = (b, x) => (x && x.length ? e('div', { class: 'p-ajan-cikti' }, e('b', null, b), e('ul', null, x.map(s => e('li', null, s)))) : null);
+      l.push(e('p', { class: 'aciklama' }, `Ajanın kararı (${new Date(a.zaman).toLocaleString('tr-TR')}, ${a.model || ''}${a.yedek ? ', yedek model' : ''}): ${c.gerekce || ''}`));
+      l.push(satir('Varsayımlar', c.varsayimlar), satir('Sorular', c.sorular), satir('Notlar', c.notlar), satir('Riskler', c.riskler));
+      if (ad === 'leke' && c.giris) l.push(e('p', { class: 'aciklama' }, `Giriş: ${c.giris}`));
+      l.push(e('button', { type: 'button', class: 'd', onclick: () => { delete pDurum.ajan[ad]; planSakla(); planKur(); } }, 'Ajanın kararını kaldır'));
+      return l.filter(Boolean);
+    };
+    if (!S) { panel.replaceChildren(dikkat('Önce parseli onayla.')); return; }
+    /* 1. hisse ve talep */
+    const P = S.prog, hisseIc = [
+      e('label', { class: 'p-metin' }, e('span', null, 'Hisse tablosu (Excel\'den yapıştır: daire no ve pay, örn. 1  67/1533)'), e('textarea', { id: 'pHisse', rows: 6, onchange: o => { pDurum.hisseMetin = o.target.value; planSakla(); planKur(); } }, pDurum.hisseMetin)),
+      e('div', { class: 'p-satir' }, e('button', { type: 'button', class: 'd', onclick: () => $('pHisseDosya').click() }, 'Excel ya da CSV aç'), e('input', { id: 'pHisseDosya', type: 'file', accept: '.xlsx,.csv,.txt', hidden: '', onchange: o => hisseDosya(o.target.files[0]) })),
+      e('div', { class: 'p-izgara' },
+        girdi('pMut', 'Müteahhit payı (%)', sayi(pDurum.muteahhit * 100, 0), o => { const x = parseFloat(o.target.value.replace(',', '.')); if (x >= 0 && x <= 100) { pDurum.muteahhit = x / 100; planSakla(); planKur(); } }),
+        e('label', { class: 'p-alan' }, e('span', null, 'Hisse alana'), e('select', { id: 'pHedef', onchange: o => { pDurum.hedef = o.target.value; planSakla(); planKur(); } }, e('option', { value: 'oran', selected: pDurum.hedef === 'oran' ? '' : null }, 'oranla'), e('option', { value: 'm2', selected: pDurum.hedef === 'm2' ? '' : null }, 'pay m² olarak'))),
+        pDurum.hedef === 'm2' ? girdi('pKatsayi', 'Pay başına m²', sayi(pDurum.katsayi, 2), o => { const x = parseFloat(o.target.value.replace(',', '.')); if (x > 0) { pDurum.katsayi = x; planSakla(); planKur(); } }) : null,
+        girdi('pEnCok', 'Katta en çok daire', String(pDurum.enCok), o => { const x = parseInt(o.target.value, 10); if (x >= 1 && x <= 12) { pDurum.enCok = x; planSakla(); planKur(); } })),
+      e('label', { class: 'p-metin' }, e('span', null, 'Talepler (malikler ve senin notların; ajan yorumlar)'), e('textarea', { id: 'pTalep', rows: 3, onchange: o => { pDurum.talep = o.target.value; planSakla(); } }, pDurum.talep)),
+      e('div', { class: 'p-satir' }, ajanDugme('hisse', 'Hisse ajanına sor'), P ? e('button', { type: 'button', class: 'd', onclick: programIndir }, 'Programı indir (CSV)') : null),
+      ...ajanCikti('hisse'),
+    ];
+    if (P) {
+      hisseIc.push(e('p', { class: 'aciklama' }, `Satılabilir alan ${m2(P.ozet.satilabilir)} (kat brütünden çekirdek, hol ve koridor düşülünce); maliklere ${m2(P.ozet.malikAlan)}, müteahhide ${m2(P.ozet.muteahhitAlan)}.`));
+      hisseIc.push(e('table', { class: 'p-tablo' }, e('thead', null, e('tr', null, ['Kat', 'Daire', 'Pay', 'Hedef', 'Leke', 'Tip'].map(x => e('th', null, x)))),
+        e('tbody', null, S.katlar.flatMap((k, ki) => {
+          const L = S.leke[ki];
+          return P.daireler.filter(d => d.kat === ki).map((d, i) => { const ld = L && L.daireler.find(x => x.id === d.id), a = ld ? ld.alan : null; return e('tr', null, e('td', null, i ? '' : k.ad), e('td', null, d.id), e('td', { class: 'sag' }, d.oran ? '%' + sayi(d.oran * 100, 2) : 'müteahhit'), e('td', { class: 'sag' }, sayi(d.alan, 1)), e('td', { class: 'sag' + (a && Math.abs(a / d.alan - 1) > 0.03 ? ' p-fark' : '') }, a ? sayi(a, 1) : '–'), e('td', null, Program.tip(a || d.alan))); });
+        }))));
+      for (const u of P.uyari) hisseIc.push(dikkat(u));
+    }
+    for (const u of S.uyari || []) hisseIc.push(dikkat(u));
+    ic.push(konu('hisse', '1 Hisse ve talep', P ? `${P.ozet.daire} daire, katta ${[...new Set(P.ozet.katBasina)].join('–')}` : 'tablo yok', hisseIc, !P));
+    /* 2. leke kat planı */
+    const L = S.leke[pKat], lekeIc = [
+      e('p', { class: 'aciklama' }, `Çekirdek ortak alanda: çift kollu merdiven (kol 1,20 m), asansör kuyusu ve kat holü, bütün katlarda aynı yerde${S.K && S.K.ozel ? ' (senin çiziminden)' : ''}. Daireler leke: hisseden gelen alanlarına göre ön ve arka sırada; iç çözümleri sonraki aşamada.`),
+      e('div', { class: 'p-satir' }, ajanDugme('leke', 'Kat planı ajanına sor')),
+      ...ajanCikti('leke'),
+    ];
+    if (L && !S.gecici) {
+      lekeIc.push(ikili([['Kat', S.katlar[pKat].ad], ['Ön sıra (yol)', (L.dizilis.on || []).join(', ') || '–'], ['Arka sıra', (L.dizilis.arka || []).join(', ') || '–'], ['Çekirdek', L.cekirdek ? m2(L.cekirdek.alan) : '–'], ['Koridor', L.koridor && L.koridor.length ? m2(L.koridor.reduce((t, h) => t + H.imzali(h), 0)) : 'yok']]));
+      for (const u of L.uyari) lekeIc.push(dikkat(u));
+    }
+    ic.push(konu('leke', '2 Leke kat planı', S.gecici ? 'hisse bekleniyor' : `${S.katlar[pKat].ad}: ${L && L.daireler ? L.daireler.length : 0} daire`, lekeIc, !!P));
+    /* 3. taşıyıcı */
+    const T = S.tas, tasIc = [
+      e('p', { class: 'aciklama' }, 'Betonarme ön tasarım: akslar oturumun (zemin tabanının) iki ana doğrultusunda, açıklıklar 6 m civarı; çekirdeğin duvarları ve çevre perdeleri perde. Statik projenin yerine geçmez.'),
+      e('div', { class: 'p-izgara' },
+        girdi('pAciklik', 'Hedef açıklık (m)', sayi(pDurum.aciklik, 2), o => { const x = parseFloat(o.target.value.replace(',', '.')); if (x >= 3 && x <= 9) { pDurum.aciklik = x; planSakla(); planKur(); } }),
+        girdi('pKolon', 'Kolon (cm)', `${Math.round(pDurum.kolon.b * 100)}×${Math.round(pDurum.kolon.h * 100)}`, o => { const m = o.target.value.match(/(\d+)\s*[x×*]\s*(\d+)/i); if (m && +m[1] >= 30 && +m[2] >= 30) { pDurum.kolon = { b: +m[1] / 100, h: +m[2] / 100 }; planSakla(); planKur(); } })),
+      e('label', { class: 'p-kutu' }, e('input', { type: 'checkbox', checked: pTasiyiciGoster ? '' : null, onchange: o => { pTasiyiciGoster = o.target.checked; planCiz(); } }), ' Planda göster'),
+      e('div', { class: 'p-satir' }, ajanDugme('tasiyici', 'Betonarme ajanına sor')),
+      ...ajanCikti('tasiyici'),
+    ];
+    if (T) {
+      tasIc.push(ikili([['Aks aralıkları', T.acikliklar && T.acikliklar.u.length ? `${T.acikliklar.u.map(x => sayi(x, 2)).join(' · ')} / ${T.acikliklar.v.map(x => sayi(x, 2)).join(' · ')} m` : '–'], ['Kolon', String((T.kolonlar || []).length)], ['Perde', String((T.perdeler || []).length)], ['Perde oranı', T.oran ? `%${sayi(T.oran.u * 100, 2)} · %${sayi(T.oran.v * 100, 2)}` : '–']]));
+      for (const u of T.uyarilar || []) tasIc.push(dikkat(u));
+    }
+    ic.push(konu('tasiyici', '3 Taşıyıcı', T ? `${(T.kolonlar || []).length} kolon, ${(T.perdeler || []).length} perde` : '–', tasIc));
+    /* çıktı ve girdi */
+    const ioIc = [
+      e('p', { class: 'aciklama' }, 'DXF\'te katlar yan yana, her biri kendi çerçevesinde (A-KAT, üstünde "KAT: …"); katmanlar: A-CEKIRDEK, A-MERDIVEN, A-ASANSOR, A-HOL, A-KORIDOR, A-GIRIS, A-DAIRE (lekeler, içinde numarası A-DAIRE-YAZI), S-AKS, S-KOLON, S-PERDE. Bu dosyayı AutoCAD\'de düzenleyip DWG ya da DXF olarak geri verirsen buradan devam edilir: lekeler, çekirdek, kolon ve perde senin çiziminden alınır.'),
+      e('div', { class: 'p-satir' }, e('button', { type: 'button', class: 'd', id: 'pDxf', onclick: () => planIndir('dxf') }, 'DXF indir'), YEREL_SUNUCU ? e('button', { type: 'button', class: 'd', id: 'pDwg', onclick: () => planIndir('dwg') }, 'DWG indir') : null),
+      e('div', { class: 'p-satir' }, e('button', { type: 'button', class: 'd', id: 'pIceAl', onclick: () => $('pIceDosya').click() }, 'DWG ya da DXF ver: buradan devam et'), e('input', { id: 'pIceDosya', type: 'file', accept: '.dwg,.dxf', hidden: '', onchange: o => iceAl(o.target.files[0]) }),
+        pDurum.ice ? e('button', { type: 'button', class: 'd', onclick: () => { pDurum.ice = null; pMesaj.ice = null; planSakla(); planKur(); } }, 'Çizimi bırak, hesaba dön') : null),
+    ];
+    if (pMesaj.ice) ioIc.push(dikkat(pMesaj.ice));
+    if (pDurum.ice) ioIc.push(e('p', { class: 'aciklama' }, `Devam edilen çizim: ${pDurum.ice.ad} (${Object.keys(pDurum.ice.katlar || {}).length} kat${pDurum.ice.tasiyici && (pDurum.ice.tasiyici.kolon.length || pDurum.ice.tasiyici.perde.length) ? ', taşıyıcı' : ''}).`));
+    for (const u of (pDurum.ice && pDurum.ice.uyari) || []) ioIc.push(dikkat(u));
+    ic.push(konu('cikti', 'Çıktı ve girdi', pDurum.ice ? 'senin çiziminden' : 'DXF', ioIc));
+    /* ajanlar */
+    ic.push(konu('ajanlar', 'Ajanlar', Depo.girisVar() ? 'girişli' : 'giriş yok', [
+      e('p', { class: 'aciklama' }, 'Üç ajan Claude ile sitenin sunucusunda çalışır; çizimi hesap kurar, ajan yargı gereken yerde karar verir ve gerekçesini yazar. Kayıtlar\'dan giriş gerekir; sitenin Cloudflare ayarında API anahtarı (ANTHROPIC_API_KEY) tanımlı olmalı. Günlük harcama sınırı vardır.'),
+      pMesaj.ajanDurum ? e('p', { class: 'aciklama' }, pMesaj.ajanDurum) : null,
+    ].filter(Boolean)));
+    const acik = new Set([...panel.querySelectorAll('details[open]')].map(d => d.dataset.konu));
+    panel.replaceChildren(...ic);
+    if (acik.size) for (const d of panel.querySelectorAll('details')) d.open = acik.has(d.dataset.konu);
+    const say = (S.uyari || []).length + (P ? P.uyari.length : 0);
+    $('pUyariSay').textContent = say ? String(say) : '';
+  }
+
+  function planKur() {
+    if (!kayit || !onay) return;
+    planOku();
+    try { pSonuc = planHesap(); } catch (h) { console.error(h); pSonuc = { uyari: ['Kat planı hesaplanamadı: ' + h.message], katlar: [] }; }
+    planCiz();
+    planBilgiYaz();
+  }
+
+  /* ---------- Ajanlar ---------- */
+  const yuvarla2 = x => (typeof x === 'number' ? Math.round(x * 100) / 100 : x);
+  function ajanGirdisi(ad) {
+    const S = pSonuc, k = S.katlar[S.tipik], L = S.leke[S.tipik], C = L && L.cerceve, us = C ? k.F.map(q => (q[0] - C.a[0]) * C.u[0] + (q[1] - C.a[1]) * C.u[1]) : [], vs = C ? k.F.map(q => (q[0] - C.a[0]) * C.v[0] + (q[1] - C.a[1]) * C.v[1]) : [];
+    const olcu = { cephe: yuvarla2(Math.max(...us) - Math.min(...us)), derinlik: yuvarla2(Math.max(...vs) - Math.min(...vs)), alan: yuvarla2(k.alan) };
+    const parsel = { ad: kayit.yer ? `${kayit.yer.ada || ''}/${kayit.yer.parsel || ''} ${kayit.yer.mahalle || ''}`.trim() : '', alan: yuvarla2(kayit.alan || 0), duzen: (kayit.plan.karar[0] || {}).duzen || null };
+    const katlar = S.katlar.map((x, i) => ({ ad: x.ad, tur: x.tur, brut: yuvarla2(x.alan), ortak: yuvarla2(S.leke[i] && S.leke[i].cekirdek ? S.leke[i].cekirdek.alan : Program.ORTAK) }));
+    if (ad === 'hisse') return { parsel, katlar, hisse: S.hisse, secenek: { muteahhit: pDurum.muteahhit, hedef: pDurum.hedef, katsayi: pDurum.katsayi, enCok: pDurum.enCok }, talep: pDurum.talep || '',
+      cozum: S.prog ? { ozet: Object.fromEntries(Object.entries(S.prog.ozet).map(([a, v]) => [a, Array.isArray(v) ? v : yuvarla2(v)])), katlar: S.katlar.map((x, i) => ({ ad: x.ad, daireler: S.prog.daireler.filter(d => d.kat === i).map(d => ({ id: d.id, malik: d.no, hedef: yuvarla2(d.hedef), alan: yuvarla2(d.alan) })) })), uyari: S.prog.uyari } : null };
+    if (ad === 'leke') {
+      const g = S.K && S.K.yerel, kc = g && C ? { u: yuvarla2((g.uc - Math.min(...us)) / (olcu.cephe || 1)), v: yuvarla2((g.vc - Math.min(...vs)) / (olcu.derinlik || 1)), alan: yuvarla2(S.K.alan) } : null;
+      return { parsel, tipik: { ad: k.ad, ...olcu }, talep: pDurum.talep || '', katlar: S.katlar.map((x, i) => ({ ad: x.ad, tur: x.tur, daireler: S.prog ? S.prog.daireler.filter(d => d.kat === i).map(d => ({ id: d.id, hedef: yuvarla2(d.alan) })) : [] })),
+        cozum: { cekirdek: kc, katlar: S.leke.map((x, i) => ({ ad: S.katlar[i].ad, on: x.dizilis ? x.dizilis.on : [], arka: x.dizilis ? x.dizilis.arka : [], daireler: (x.daireler || []).map(d => ({ id: d.id, alan: yuvarla2(d.alan), hedef: yuvarla2(d.hedef) })), uyari: x.uyari })) } };
+    }
+    const m = S.m, z = tersYon(m.taban[0]), T = S.tas;
+    return { parsel, oturum: { alan: yuvarla2(Math.abs(H.alan(z))), ...olcu }, katAdedi: m.dizi.kat.filter(x => x.tur !== 'bodrum').length, bodrum: m.dizi.kat.filter(x => x.tur === 'bodrum').length, katYuksekligi: yuvarla2((m.dizi.kat.find(x => x.tur === 'normal') || m.dizi.kat[0] || {}).yukseklik || 3),
+      cekirdek: S.K ? { en: yuvarla2(S.K.yerel.en), derinlik: yuvarla2(S.K.yerel.der) } : null, secenek: { aciklik: pDurum.aciklik, kolon: pDurum.kolon },
+      cozum: T ? { aciklik: { u: (T.acikliklar.u || []).map(yuvarla2), v: (T.acikliklar.v || []).map(yuvarla2) }, kolon: (T.kolonlar || []).length, perde: (T.perdeler || []).length, oran: { u: yuvarla2((T.oran || {}).u || 0), v: yuvarla2((T.oran || {}).v || 0) }, uyari: T.uyarilar || [] } : null };
+  }
+  async function ajanSor(ad) {
+    if (pMesgul) return;
+    if (!Depo.girisVar()) { pMesaj[ad] = 'Ajan için önce giriş yap: sağ üstte Kayıtlar → Giriş.'; planBilgiYaz(); return; }
+    if (ad !== 'tasiyici' && (!pSonuc || pSonuc.gecici)) { pMesaj[ad] = 'Önce hisse tablosunu yapıştır.'; planBilgiYaz(); return; }
+    pMesgul = ad; pMesaj[ad] = null; planBilgiYaz();
+    try {
+      const r = await Depo.ajan(ad, ajanGirdisi(ad));
+      pDurum.ajan[ad] = { cikti: r.cikti, model: r.model, yedek: !!(r.kullanim && r.kullanim.yedek), zaman: Date.now(), dolar: r.kullanim && r.kullanim.dolar };
+      pMesaj.ajanDurum = r.durum ? `Bugün ${r.durum.istek} istek, ${r.durum.harcanan.toLocaleString('tr-TR')} $ / ${r.durum.gunluk} $.` : null;
+      planSakla();
+    } catch (h) { pMesaj[ad] = h.message || 'Ajan yanıt vermedi.'; }
+    pMesgul = null;
+    planKur();
+  }
+
+  /* ---------- Çıktı ve girdi ---------- */
+  const dosyaAdi = () => (kayit.elle ? `parsel_elle_${kayit.yer.ada || ''}_${kayit.yer.parsel || ''}` : `parsel_${kayit.yer.ada}_${kayit.parsel.map(p => p.no).join('-')}`).replace(/[^\w.-]+/g, '_');
+  const indirBayt = (bayt, ad, tur) => { const a = e('a', { href: URL.createObjectURL(new Blob([bayt], { type: tur })), download: ad }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
+  function planDxf() {
+    const S = pSonuc, etiket = {};
+    if (S.prog) for (const d of S.prog.daireler) { const L = S.leke[d.kat], ld = L && L.daireler.find(x => x.id === d.id), a = ld ? ld.alan : d.alan; etiket[d.id] = `${d.id} · ${Program.tip(a)} · ${sayi(a, 1)} m²${d.tur === 'malik' ? ` · pay %${sayi(d.oran * 100, 2)}` : ' · müteahhit'}`; }
+    return DxfYaz.yaz(Asama.cikti({ katlar: S.katlar.map((k, ki) => ({ ad: k.ad, F: k.F, leke: S.gecici ? { ...S.leke[ki], daireler: [] } : S.leke[ki], tasiyici: S.tas, etiket })), parsel: S.B.sinir }));
+  }
+  async function planIndir(tur) {
+    if (!pSonuc || !pSonuc.katlar.length) return;
+    const dxf = planDxf(), ad = `${dosyaAdi()}_kat_plani`;
+    if (tur === 'dxf') { indirBayt(dxf, ad + '.dxf', 'application/dxf'); return; }
+    pMesaj.ice = 'DWG AutoCAD\'le yazılıyor…'; planBilgiYaz();
+    try {
+      const r = await fetch('dwg', { method: 'POST', body: dxf });
+      if (r.status === 404) throw new Error('yerel sunucu bu sürümden eski; sunucuyu kapatıp yeniden aç.');           // /dwg ucu sonradan eklendi
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).mesaj || `Sunucu ${r.status}`);
+      indirBayt(new Uint8Array(await r.arrayBuffer()), ad + '.dwg', 'application/acad');
+      pMesaj.ice = null;
+    } catch (h) { pMesaj.ice = 'DWG yazılamadı: ' + h.message + ' DXF indirip AutoCAD\'de DWG olarak kaydedebilirsin.'; }
+    planBilgiYaz();
+  }
+  function programIndir() {
+    const S = pSonuc, P = S.prog, sat = [['Kat', 'Daire', 'Tür', 'Eski daire', 'Pay', 'Hedef m²', 'Leke m²', 'Fark %', 'Tip']];
+    for (const d of P.daireler) { const L = S.leke[d.kat], ld = L && L.daireler.find(x => x.id === d.id), a = ld ? ld.alan : null; sat.push([S.katlar[d.kat].ad, d.id, d.tur, d.no ?? '', d.oran ? sayi(d.oran * 100, 3) : '', sayi(d.alan, 2), a ? sayi(a, 2) : '', a ? sayi((a / d.alan - 1) * 100, 1) : '', Program.tip(a || d.alan)]); }
+    indirBayt('﻿' + sat.map(r => r.map(x => /[;"\n]/.test(String(x)) ? `"${String(x).replace(/"/g, '""')}"` : x).join(';')).join('\r\n'), `${dosyaAdi()}_daire_programi.csv`, 'text/csv;charset=utf-8');
+  }
+  /* Excel (xlsx: ilk sayfanın hücreleri) ya da CSV/metin → hisse tablosu metni */
+  async function hisseDosya(dosya) {
+    if (!dosya) return;
+    let metin = '';
+    try {
+      if (/\.xlsx$/i.test(dosya.name)) metin = await xlsxMetin(new Uint8Array(await dosya.arrayBuffer()));
+      else metin = await dosya.text();
+    } catch (h) { console.error(h); pMesaj.hisse = 'Dosya okunamadı: ' + h.message; planBilgiYaz(); return; }
+    pDurum.hisseMetin = metin; pMesaj.hisse = null; planSakla(); planKur();
+  }
+  /* En küçük xlsx okuyucu: zip'ten sharedStrings ve ilk sayfa; satırlar sekmeyle */
+  async function xlsxMetin(b) {
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    let eocd = -1;
+    for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('xlsx değil');
+    const n = dv.getUint16(eocd + 10, true), cd = dv.getUint32(eocd + 16, true), dosyalar = {};
+    for (let i = 0, p = cd; i < n; i++) {
+      const yontem = dv.getUint16(p + 10, true), boy = dv.getUint32(p + 20, true), adBoy = dv.getUint16(p + 28, true), ekBoy = dv.getUint16(p + 30, true), yorumBoy = dv.getUint16(p + 32, true), yer = dv.getUint32(p + 42, true);
+      const ad = new TextDecoder().decode(b.subarray(p + 46, p + 46 + adBoy));
+      dosyalar[ad] = { yontem, boy, yer };
+      p += 46 + adBoy + ekBoy + yorumBoy;
+    }
+    const ac = async ad => {
+      const f = dosyalar[ad];
+      if (!f) return null;
+      const bas = f.yer + 30 + dv.getUint16(f.yer + 26, true) + dv.getUint16(f.yer + 28, true), ham = b.subarray(bas, bas + f.boy);
+      if (f.yontem === 0) return new TextDecoder().decode(ham);
+      const s = new Blob([ham]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new TextDecoder().decode(await new Response(s).arrayBuffer());
+    };
+    const ss = await ac('xl/sharedStrings.xml'), sayfaAdi = Object.keys(dosyalar).filter(a => /^xl\/worksheets\/sheet\d+\.xml$/.test(a)).sort()[0], sh = await ac(sayfaAdi);
+    const xml = s => new DOMParser().parseFromString(s, 'application/xml');
+    const metinler = ss ? [...xml(ss).getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
+    const satirlar = [...xml(sh).getElementsByTagName('row')].map(r => [...r.getElementsByTagName('c')].map(c => { const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], is = c.getElementsByTagName('t')[0]; return t === 's' ? metinler[+v.textContent] ?? '' : t === 'inlineStr' ? (is ? is.textContent : '') : v ? v.textContent : ''; }));
+    return satirlar.map(r => r.join('\t')).join('\n');
+  }
+  /* Senin düzenlediğin DWG ya da DXF: katmanlardan lekeler, çekirdek, koridor, kolon, perde */
+  async function iceAl(dosya) {
+    if (!dosya || !pSonuc) return;
+    pMesaj.ice = `${dosya.name} okunuyor…`; planBilgiYaz();
+    try {
+      const b = new Uint8Array(await dosya.arrayBuffer()), dwg = /^AC1\d{3}/.test(String.fromCharCode(...b.subarray(0, 6)));
+      let ham = null;
+      if (YEREL_SUNUCU) { try { ham = await (await fetch('cizim', { method: 'POST', body: dosya })).json(); } catch { ham = null; } }
+      if (!ham || ham.durum !== 'tamam') ham = dwg ? Dxf.oku((await DwgOku.oku(b)).dxf) : Dxf.oku(b);
+      if (!ham || ham.durum !== 'tamam') throw new Error('çizim okunamadı');
+      const r = Asama.oku(ham, pSonuc.katlar.map(k => ({ ad: k.ad, F: k.F })));
+      const katlar = Object.fromEntries(Object.entries(r.katlar).map(([a, x]) => [a, { cekirdek: x.cekirdek, daireler: x.daireler, koridor: x.koridor }]));
+      const ilkT = Object.values(r.katlar).find(x => x.kolon.length || x.perde.length);
+      if (!Object.keys(katlar).length) throw new Error(r.uyari[0] || 'çizimde kat bulunamadı');
+      pDurum.ice = { ad: dosya.name, zaman: Date.now(), katlar, tasiyici: ilkT ? { kolon: ilkT.kolon, perde: ilkT.perde, aks: ilkT.aks } : null, uyari: r.uyari };
+      pMesaj.ice = null;
+      planSakla();
+    } catch (h) { console.error(h); pMesaj.ice = `${dosya.name}: ${h.message}. Bu sayfanın verdiği DXF'i düzenleyip ver (katman ve "KAT: …" yazıları kalsın).`; }
+    planKur();
+  }
+  $('pBilgiAc').addEventListener('click', () => { const b = $('pBilgi'); b.hidden = !b.hidden; $('pBilgiAc').setAttribute('aria-expanded', String(!b.hidden)); });
 
   /* ---------- Başlangıç ---------- */
 
