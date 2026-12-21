@@ -3,7 +3,8 @@
 # WebAssembly derlemesi, GPL-3.0, lisans metni ve KAYNAK.md ile); özetleri aşağıda sabit, tutmazsa hiçbir şey yazılmaz.
 # Kaynak sitenin dışında geliştirilir; buradaki kopya elle düzenlenmez, bu betikle yeniden üretilir.
 # Sitede yerel sunucu (sunucu.py) yok: çizim (DWG, DXF, PDF) tarayıcıda okunur; plan notu PDF'i sitenin Worker'ından (/api/parsel/plan-notu)
-# gelir, metni tarayıcıda okunur; kayıtlar giriş yapılınca /api/parsel'deki veri tabanında (worker/parsel.js). Sayfa arama motorlarına kapalıdır.
+# gelir, metni tarayıcıda okunur; kayıtlar giriş yapılınca /api/parsel'deki veri tabanında (worker/parsel.js). Sayfa arama motorlarına kapalıdır;
+# paylaşılan linkin önizlemesinde (Open Graph) başlık "Parsel şeması · agca·studio" ve sitenin varsayılan görseli (logo) çıkar.
 # Her değişiklik kaynakta tam bir kez bulunmalı; bulunmazsa hiçbir şey yazılmaz.
 # Kullanım: python tools/parsel_kopya.py          (yalnız dener)
 #           python tools/parsel_kopya.py --yaz    (static/parsel/ altını yazar; sonra commit ve push)
@@ -25,8 +26,22 @@ DWG = {                                      # npm @mlightcad/libredwg-web 0.9.1
 }
 
 DEGISIM = [
+    # Arama motorlarına kapalı; paylaşılan linkin önizlemesi (Open Graph) sitenin öbür sayfaları gibi: başlık "… · agca·studio", sitenin varsayılan görseli
     ('<meta name="viewport" content="width=device-width, initial-scale=1">\n',
-     '<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex, nofollow, noimageindex, noarchive">\n'),
+     '<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex, nofollow, noimageindex, noarchive">\n'
+     '<meta property="og:type" content="website">\n'
+     '<meta property="og:site_name" content="agca·studio">\n'
+     '<meta property="og:locale" content="tr_TR">\n'
+     '<meta property="og:title" content="Parsel şeması · agca·studio">\n'
+     '<meta property="og:description" content="Ada ve parselden ya da çizimden parsel şeması, oturum, kütle ve kat planı.">\n'
+     '<meta property="og:url" content="https://agca.studio/parsel/">\n'
+     '<meta property="og:image" content="https://agca.studio/img/og-default.jpg">\n'
+     '<meta property="og:image:width" content="1200">\n'
+     '<meta property="og:image:height" content="630">\n'
+     '<meta property="og:image:alt" content="agca·studio">\n'
+     '<meta name="twitter:card" content="summary_large_image">\n'),
+    # og:title kaynağın başlığıyla aynı kalsın: başlık değişirse betik durur, yukarısı da güncellenmeli
+    ('<title>Parsel şeması · agca·studio</title>\n', '<title>Parsel şeması · agca·studio</title>\n'),
     # Sitede yerel sunucu yok: DWG (dwg/ ile), DXF, PDF ve plan notu tarayıcıda okunur (sonucu sunucudakiyle aynı); sayfa yazılarını buna göre kendisi değiştirir
     ("  const YEREL_SUNUCU = location.protocol !== 'file:';", "  const YEREL_SUNUCU = false;"),
 ]
