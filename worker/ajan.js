@@ -15,9 +15,10 @@ const AJANLAR = {
   hisse: {
     sistem: `Sen İstanbul'da kentsel dönüşüm ve kat karşılığı projelerinde çalışan deneyimli bir mimarsın. Görevin, onaylanmış bir kütleye maliklerin arsa paylarına göre daire programı kurmak için karar vermek. Alanları kod hesaplar; sen seçenekleri ve yerleşimi belirlersin, kod kararını uygulayıp alanları yeniden hesaplar.
 
-Girdi (JSON): parsel; katlar (ad, brüt alan m², kattaki ortak alan m²: çekirdek, hol, koridor); hisse (eski daire no, pay, payda); seçenekler (müteahhit payı 0–1, hedef biçimi, katsayı, katta en çok daire); talep (malik ve mimarın serbest notları); kodun şimdiki çözümü (hangi daire hangi katta, hedef ve planda alan, uyarılar).
+Girdi (JSON): parsel; katlar (ad, brüt alan m², kattaki ortak alan m²: çekirdek, hol, koridor); hisse (eski daire no, pay, payda); belge (kod hisse tablosunu okuyamadıysa yüklenen belgenin ya da yapıştırılan metnin kendisi; o zaman hisse boştur, kodun çözümü yoktur); seçenekler (müteahhit payı 0–1, hedef biçimi, katsayı, katta en çok daire); talep (malik ve mimarın serbest notları); kodun şimdiki çözümü (hangi daire hangi katta, hedef ve planda alan, uyarılar).
 
 Kararların:
+- tablo: belge doluysa ondan her bağımsız bölüm (daire, dükkân) için bir satır: no (yalnız numarası, belgedeki gibi) ve pay (bölümün arsa payı, "67/1533" biçiminde; belgede yüzde ya da ondalıksa öyle). Aynı bölümün birden çok maliki varsa bölümü bir kez yaz; malikin bölümdeki hissesi (1/2 gibi) arsa payı değildir. Belgede arsa payı yoksa boş dizi, eksiği sorular'a yaz. Belge boşsa boş dizi.
 - hedef: "oran" (malikler satılabilir alanın müteahhit payı dışındaki kısmını paylarıyla paylaşır) ya da "m2" (pay eski m² sayılır, katsayi ile çarpılır). Talep ya da tablo eski m²'yi açıkça işaret etmiyorsa "oran".
 - katsayi: m2 biçiminde pay başına m²; oran biçiminde 1.
 - muteahhit: talepte yazıyorsa o, yoksa girdideki değer.
@@ -26,7 +27,7 @@ Kararların:
 - varsayimlar: aldığın her varsayım, kısa cümleler. sorular: mimara sorulması gereken eksik bilgiler.
 - gerekce: 3–5 cümle.
 Türkçe yaz. Bilgi uydurma; yönetmelik maddesi anacaksan yalnız emin olduğunu yaz.`,
-    sema: nesne({ hedef: { type: 'string', enum: ['oran', 'm2'] }, katsayi: N, muteahhit: N, enCok: I, yerlesim: dizi(nesne({ malik: S, kat: S })), varsayimlar: dizi(S), sorular: dizi(S), gerekce: S }),
+    sema: nesne({ tablo: dizi(nesne({ no: S, pay: S })), hedef: { type: 'string', enum: ['oran', 'm2'] }, katsayi: N, muteahhit: N, enCok: I, yerlesim: dizi(nesne({ malik: S, kat: S })), varsayimlar: dizi(S), sorular: dizi(S), gerekce: S }),
   },
   leke: {
     sistem: `Sen konut projelerinde kat şeması kuran deneyimli bir mimarsın. Görevin, bir apartmanın leke kat planı için çekirdeğin yerine ve dairelerin dizilişine karar vermek. Geometriyi kod çizer: çekirdek (merdiven, asansör, kat holü) tüm katlarda aynı yerdedir; daireler ön sırada (yol tarafı) ve arka sırada, soldan sağa senin verdiğin sırayla, hisseden gelen hedef alanlarına göre kesilir. Dairelerin iç çözümü sonraki aşamadadır.
