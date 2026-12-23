@@ -158,6 +158,9 @@
 .ay-tr::before { content: "TR"; position: absolute; left: 0; top: 3px; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; line-height: 16px; }
 .ay-ornek { font-size: 15px; color: var(--muted); font-style: italic; border-left: 2px solid var(--accent); padding: 2px 0 2px 12px; }
 .ay-ornek mark { background: var(--accent-soft); color: var(--fg); font-style: normal; font-weight: 600; padding: 0 3px; border-radius: 3px; }
+.ay-ornek-kutu { display: grid; justify-items: start; }
+.ornek-dugme { background: none; border: 0; min-height: 44px; padding: 0 14px; margin-bottom: -10px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.ornek-dugme:hover { color: var(--accent-ink); }
 .ay-not { font-size: 12px; color: var(--muted); }
 
 /* Test */

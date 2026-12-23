@@ -17,6 +17,7 @@
     d.ogeler.forEach(function (o) {
       o.anlam = Array.isArray(o.anlam) ? o.anlam : [];
       o.grup = Array.isArray(o.grup) ? o.grup : [];
+      o.ornek = Array.isArray(o.ornek) ? o.ornek : o.ornek ? [o.ornek] : [];
       OGE[o.id] = o; TUM.push(o);
     });
   });
@@ -69,6 +70,21 @@
   function rozetSinif(p) { return p >= 80 ? 'iyi' : p >= 60 ? 'orta' : 'zayif'; }
   function tarihMetni(t) { try { return new Date(t).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
   function ornekHtml(s) { return h(s).replace(/\[\[(.+?)\]\]/g, '<mark>$1</mark>'); }
+  /* Her ifadenin farklı bağlamlarda birkaç örneği var; ekranda hep tek cümle durur. İlk gösterilen, kartın kaç kez
+     cevaplandığına göre döner (her tekrarda başka cümle); 'Başka örnek' yerinde sıradakine geçer. */
+  function ornekKutu(o) {
+    if (!o.ornek.length) return '';
+    var r = kayit(o.id), i = r ? ((r.d || 0) + (r.y || 0)) % o.ornek.length : 0;
+    return '<div class="ay-ornek-kutu"><p class="ay-ornek" lang="en">' + ornekHtml(o.ornek[i]) + '</p>' +
+      (o.ornek.length > 1 ? '<button type="button" class="ornek-dugme" data-ornek="' + h(o.id) + '" data-i="' + i + '">Başka örnek</button>' : '') + '</div>';
+  }
+  ekran.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ornek]');
+    if (!b) return;
+    var o = OGE[b.getAttribute('data-ornek')], i = (parseInt(b.getAttribute('data-i'), 10) + 1) % o.ornek.length;
+    b.setAttribute('data-i', i);
+    b.parentNode.querySelector('.ay-ornek').innerHTML = ornekHtml(o.ornek[i]);
+  });
   function goster(html) { ekran.innerHTML = html; window.scrollTo(0, 0); ekran.focus({ preventScroll: true }); }
   function bagla(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); }
   function siralamaAnahtari(o) { return o.ifade.toLowerCase().replace(/^(to|a|an|the)\s+/, ''); }
@@ -260,7 +276,7 @@
       (o.anlam.length ? '<ul class="ay-anlam" lang="en">' + o.anlam.map(function (a) { return '<li><span class="isaret" title="eş anlam">=</span><span>' + h(a) + '</span></li>'; }).join('') + '</ul>' : '') +
       (o.zit ? '<ul class="ay-anlam zit"><li><span class="isaret" title="zıt anlam">≠</span><span><b lang="en">' + h(o.zit.ifade) + '</b> <span class="muted">· ' + h(o.zit.tr) + '</span></span></li></ul>' : '') +
       '<p class="ay-tr">' + h(o.tr) + '</p>' +
-      (o.ornek ? '<p class="ay-ornek" lang="en">' + ornekHtml(o.ornek) + '</p>' : '') +
+      ornekKutu(o) +
       (o.not ? '<p class="ay-not">' + h(o.not) + '</p>' : '');
   }
   function ustBar(orta, sag) {
